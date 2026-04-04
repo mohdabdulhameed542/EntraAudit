@@ -26,8 +26,8 @@ param(
     [string[]]$SkipSections = @(),
     [switch]$ExportCsv,
     [switch]$DeltaReport,
-    [ValidateSet('Interactive','AppOnly')]
-    [string]$AuthMode,
+    [ValidateSet('Auto','Interactive','AppOnly')]
+    [string]$AuthMode = 'Auto',
     [string]$ClientId,
     [string]$ClientSecret
 )
@@ -374,8 +374,21 @@ function Get-TenantLicenseTier {
 }
 
 function Resolve-AuthMode {
-    if ($AuthMode) {
+    if ($AuthMode -and $AuthMode -ne 'Auto') {
         return $AuthMode
+    }
+
+    $envClientId = $env:ENTRA_AUDIT_CLIENT_ID
+    $envClientSecret = $env:ENTRA_AUDIT_CLIENT_SECRET
+    if ((-not [string]::IsNullOrWhiteSpace($ClientId) -and -not [string]::IsNullOrWhiteSpace($ClientSecret)) -or
+        (-not [string]::IsNullOrWhiteSpace($envClientId) -and -not [string]::IsNullOrWhiteSpace($envClientSecret))) {
+        Write-Stage -Level 'INFO' -Message 'Auto auth mode detected app credentials. Using AppOnly.'
+        return 'AppOnly'
+    }
+
+    if ($AuthMode -eq 'Auto') {
+        Write-Stage -Level 'INFO' -Message 'Auto auth mode selected. Using Interactive unless app credentials are provided.'
+        return 'Interactive'
     }
 
     Write-Host ''
@@ -398,7 +411,7 @@ function Resolve-AuthMode {
 }
 
 function Resolve-AppOnlyCredentials {
-    $resolvedClientId = $ClientId
+    $resolvedClientId = if (-not [string]::IsNullOrWhiteSpace($ClientId)) { $ClientId } else { $env:ENTRA_AUDIT_CLIENT_ID }
     if ([string]::IsNullOrWhiteSpace($resolvedClientId)) {
         $resolvedClientId = Read-Host 'Enter App (Client) ID for AppOnly mode'
     }
@@ -408,8 +421,9 @@ function Resolve-AppOnlyCredentials {
     }
 
     $secureSecret = $null
-    if (-not [string]::IsNullOrWhiteSpace($ClientSecret)) {
-        $secureSecret = ConvertTo-SecureString -String $ClientSecret -AsPlainText -Force
+    $resolvedSecret = if (-not [string]::IsNullOrWhiteSpace($ClientSecret)) { $ClientSecret } else { $env:ENTRA_AUDIT_CLIENT_SECRET }
+    if (-not [string]::IsNullOrWhiteSpace($resolvedSecret)) {
+        $secureSecret = ConvertTo-SecureString -String $resolvedSecret -AsPlainText -Force
     }
     else {
         $secureSecret = Read-Host -Prompt 'Enter Client Secret for AppOnly mode' -AsSecureString
@@ -422,6 +436,36 @@ function Resolve-AppOnlyCredentials {
     return [PSCustomObject]@{
         ClientId = $resolvedClientId
         Secret = $secureSecret
+    }
+}
+
+function Test-ExistingInteractiveContext {
+    param(
+        [string]$ExpectedTenantId,
+        [string[]]$RequiredScopes
+    )
+
+    $ctx = Get-MgContext -ErrorAction SilentlyContinue
+    if (-not $ctx) {
+        return $false
+    }
+
+    if ($ExpectedTenantId -and $ctx.TenantId -and ($ctx.TenantId -ne $ExpectedTenantId)) {
+        return $false
+    }
+
+    $granted = @($ctx.Scopes)
+    $missing = @($RequiredScopes | Where-Object { $_ -notin $granted })
+    if ($missing.Count -gt 0) {
+        return $false
+    }
+
+    try {
+        Invoke-MgGraphRequest -Method GET -Uri 'https://graph.microsoft.com/v1.0/organization?$top=1' -OutputType PSObject | Out-Null
+        return $true
+    }
+    catch {
+        return $false
     }
 }
 
@@ -1747,11 +1791,18 @@ function Ensure-Prerequisites {
         Connect-MgGraph -TenantId $TenantId -ClientSecretCredential $clientSecretCredential -NoWelcome | Out-Null
     }
     else {
-        if ($TenantId) {
-            Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -NoWelcome | Out-Null
+        $hasValidSession = Test-ExistingInteractiveContext -ExpectedTenantId $TenantId -RequiredScopes $requiredScopes
+        if ($hasValidSession) {
+            Write-Stage -Level 'OK' -Message 'Using existing Microsoft Graph interactive session.'
         }
         else {
-            Connect-MgGraph -Scopes $requiredScopes -NoWelcome | Out-Null
+            Write-Stage -Level 'INFO' -Message 'No valid interactive Graph session found. Opening browser sign-in.'
+            if ($TenantId) {
+                Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+            }
+            else {
+                Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+            }
         }
     }
 
