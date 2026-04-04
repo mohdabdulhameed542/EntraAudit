@@ -29,9 +29,6 @@ Production-ready Microsoft Entra ID identity security audit script with a cyberp
 - `-SkipSections` (array)
 - `-ExportCsv` (switch)
 - `-DeltaReport` (switch)
-- `-AuthMode` (`Auto`, `Interactive`, or `AppOnly`; default is `Auto`)
-- `-ClientId` (required for `AppOnly`)
-- `-ClientSecret` (required for `AppOnly`, can be prompted at runtime)
 
 ## Requirements
 - PowerShell 7.2+
@@ -43,32 +40,12 @@ Production-ready Microsoft Entra ID identity security audit script with a cyberp
 pwsh ./scripts/EntraAudit.ps1 -TenantId "<tenant-guid>" -OutputPath "./output"
 ```
 
-The script asks you at runtime to choose:
-- Interactive user sign-in
-- App-only client secret sign-in
-
-In `Auto` mode, the script:
-- Uses AppOnly automatically if app credentials are provided
-- Otherwise attempts Interactive login
-- Reuses an existing valid Graph interactive session if already signed in
-- Opens a visible Microsoft sign-in browser page if no valid session exists
-- If interactive auth still fails, prompts to switch to AppOnly client-secret login
+The script uses a direct `Connect-MgGraph` interactive sign-in with required scopes.
 
 ## With Delta and CSV Exports
 ```powershell
 pwsh ./scripts/EntraAudit.ps1 -TenantId "<tenant-guid>" -OutputPath "./output" -DeltaReport -ExportCsv
 ```
-
-## App-Only Automation Example
-```powershell
-pwsh ./scripts/EntraAudit.ps1 -TenantId "<tenant-guid>" -AuthMode AppOnly -ClientId "<app-id>" -ClientSecret "<client-secret>" -OutputPath "./output" -DeltaReport -ExportCsv
-```
-
-If `-ClientId` or `-ClientSecret` are not provided in AppOnly mode, the script prompts for them at runtime.
-
-You can also pass app credentials through environment variables:
-- `ENTRA_AUDIT_CLIENT_ID`
-- `ENTRA_AUDIT_CLIENT_SECRET`
 
 ## Skip Slow Sections Example
 ```powershell

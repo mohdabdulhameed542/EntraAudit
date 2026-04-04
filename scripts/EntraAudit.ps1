@@ -25,11 +25,7 @@ param(
     [string]$OutputPath = $PSScriptRoot,
     [string[]]$SkipSections = @(),
     [switch]$ExportCsv,
-    [switch]$DeltaReport,
-    [ValidateSet('Auto','Interactive','AppOnly')]
-    [string]$AuthMode = 'Auto',
-    [string]$ClientId,
-    [string]$ClientSecret
+    [switch]$DeltaReport
 )
 
 $ErrorActionPreference = 'Stop'
@@ -371,134 +367,6 @@ function Get-TenantLicenseTier {
     if ($hasP2) { return 'P2' }
     if ($hasP1) { return 'P1' }
     return 'Free'
-}
-
-function Resolve-AuthMode {
-    if ($AuthMode -and $AuthMode -ne 'Auto') {
-        return $AuthMode
-    }
-
-    $envClientId = $env:ENTRA_AUDIT_CLIENT_ID
-    $envClientSecret = $env:ENTRA_AUDIT_CLIENT_SECRET
-    if ((-not [string]::IsNullOrWhiteSpace($ClientId) -and -not [string]::IsNullOrWhiteSpace($ClientSecret)) -or
-        (-not [string]::IsNullOrWhiteSpace($envClientId) -and -not [string]::IsNullOrWhiteSpace($envClientSecret))) {
-        Write-Stage -Level 'INFO' -Message 'Auto auth mode detected app credentials. Using AppOnly.'
-        return 'AppOnly'
-    }
-
-    if ($AuthMode -eq 'Auto') {
-        Write-Stage -Level 'INFO' -Message 'Auto auth mode selected. Using Interactive unless app credentials are provided.'
-        return 'Interactive'
-    }
-
-    Write-Host ''
-    Write-Host 'Select authentication mode:' -ForegroundColor Cyan
-    Write-Host '1) Interactive user sign-in' -ForegroundColor Gray
-    Write-Host '2) App-only client secret sign-in (automation)' -ForegroundColor Gray
-
-    while ($true) {
-        $choice = Read-Host 'Enter 1 or 2'
-        if ($choice -eq '1') {
-            return 'Interactive'
-        }
-
-        if ($choice -eq '2') {
-            return 'AppOnly'
-        }
-
-        Write-Host 'Invalid selection. Please enter 1 or 2.' -ForegroundColor Yellow
-    }
-}
-
-function Resolve-AppOnlyCredentials {
-    $resolvedClientId = if (-not [string]::IsNullOrWhiteSpace($ClientId)) { $ClientId } else { $env:ENTRA_AUDIT_CLIENT_ID }
-    if ([string]::IsNullOrWhiteSpace($resolvedClientId)) {
-        $resolvedClientId = Read-Host 'Enter App (Client) ID for AppOnly mode'
-    }
-
-    if ([string]::IsNullOrWhiteSpace($resolvedClientId)) {
-        throw 'AppOnly mode requires a Client ID.'
-    }
-
-    $secureSecret = $null
-    $resolvedSecret = if (-not [string]::IsNullOrWhiteSpace($ClientSecret)) { $ClientSecret } else { $env:ENTRA_AUDIT_CLIENT_SECRET }
-    if (-not [string]::IsNullOrWhiteSpace($resolvedSecret)) {
-        $secureSecret = ConvertTo-SecureString -String $resolvedSecret -AsPlainText -Force
-    }
-    else {
-        $secureSecret = Read-Host -Prompt 'Enter Client Secret for AppOnly mode' -AsSecureString
-    }
-
-    if (-not $secureSecret) {
-        throw 'AppOnly mode requires a client secret.'
-    }
-
-    return [PSCustomObject]@{
-        ClientId = $resolvedClientId
-        Secret = $secureSecret
-    }
-}
-
-function Test-ExistingInteractiveContext {
-    param(
-        [string]$ExpectedTenantId,
-        [string[]]$RequiredScopes
-    )
-
-    $ctx = Get-MgContext -ErrorAction SilentlyContinue
-    if (-not $ctx) {
-        return $false
-    }
-
-    if ($ExpectedTenantId -and $ctx.TenantId -and ($ctx.TenantId -ne $ExpectedTenantId)) {
-        return $false
-    }
-
-    $granted = @($ctx.Scopes)
-    $missing = @($RequiredScopes | Where-Object { $_ -notin $granted })
-    if ($missing.Count -gt 0) {
-        return $false
-    }
-
-    try {
-        Invoke-MgGraphRequest -Method GET -Uri 'https://graph.microsoft.com/v1.0/organization?$top=1' -OutputType PSObject | Out-Null
-        return $true
-    }
-    catch {
-        return $false
-    }
-}
-
-function Open-LoginPageHint {
-    param([string]$ExpectedTenantId)
-
-    try {
-        $tenantSegment = if ([string]::IsNullOrWhiteSpace($ExpectedTenantId)) { 'common' } else { $ExpectedTenantId }
-        $url = "https://login.microsoftonline.com/$tenantSegment/oauth2/v2.0/authorize"
-        Start-Process $url | Out-Null
-        Write-Stage -Level 'INFO' -Message 'Opened a browser login page to make sign-in visible before Graph interactive auth.'
-    }
-    catch {
-        Write-Stage -Level 'WARN' -Message 'Could not open browser login hint page automatically.'
-    }
-}
-
-function Try-AppOnlyFallbackAuth {
-    param([string]$ExpectedTenantId)
-
-    if (-not $ExpectedTenantId) {
-        throw 'Cannot fallback to AppOnly without -TenantId.'
-    }
-
-    $choice = Read-Host 'Interactive auth failed. Switch to AppOnly client-secret login now? (y/n)'
-    if ($choice -notin @('y','Y','yes','YES')) {
-        throw 'Interactive authentication failed and AppOnly fallback was declined.'
-    }
-
-    $appCreds = Resolve-AppOnlyCredentials
-    $clientSecretCredential = New-Object System.Management.Automation.PSCredential($appCreds.ClientId, $appCreds.Secret)
-    Write-Stage -Level 'WARN' -Message ("Falling back to AppOnly login for client id: $($appCreds.ClientId)")
-    Connect-MgGraph -TenantId $ExpectedTenantId -ClientSecretCredential $clientSecretCredential -NoWelcome | Out-Null
 }
 
 function Invoke-IdentityOverviewSection {
@@ -1808,50 +1676,17 @@ function Ensure-Prerequisites {
         'EntitlementManagement.Read.All'
     )
 
-    $resolvedAuthMode = Resolve-AuthMode
-    Write-Stage -Level 'INFO' -Message "Authentication mode: $resolvedAuthMode"
-
-    if ($resolvedAuthMode -eq 'AppOnly') {
-        if (-not $TenantId) {
-            throw 'AppOnly mode requires -TenantId.'
-        }
-
-        $appCreds = Resolve-AppOnlyCredentials
-        $clientSecretCredential = New-Object System.Management.Automation.PSCredential($appCreds.ClientId, $appCreds.Secret)
-        Write-Stage -Level 'INFO' -Message ("Using app-only client secret flow for client id: $($appCreds.ClientId)")
-
-        Connect-MgGraph -TenantId $TenantId -ClientSecretCredential $clientSecretCredential -NoWelcome | Out-Null
+    if ($TenantId) {
+        Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
     }
     else {
-        $hasValidSession = Test-ExistingInteractiveContext -ExpectedTenantId $TenantId -RequiredScopes $requiredScopes
-        if ($hasValidSession) {
-            Write-Stage -Level 'OK' -Message 'Using existing Microsoft Graph interactive session.'
-        }
-        else {
-            Write-Stage -Level 'INFO' -Message 'No valid interactive Graph session found. Opening browser sign-in.'
-            Open-LoginPageHint -ExpectedTenantId $TenantId
-            try {
-                if ($TenantId) {
-                    Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
-                }
-                else {
-                    Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
-                }
-            }
-            catch {
-                Write-Stage -Level 'WARN' -Message 'Interactive browser sign-in failed in this terminal context.'
-                Try-AppOnlyFallbackAuth -ExpectedTenantId $TenantId
-                $resolvedAuthMode = 'AppOnly'
-            }
-        }
+        Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
     }
 
     $ctx = Get-MgContext
     $granted = @($ctx.Scopes)
     $missing = @()
-    if ($resolvedAuthMode -eq 'Interactive') {
-        $missing = @($requiredScopes | Where-Object { $_ -notin $granted })
-    }
+    $missing = @($requiredScopes | Where-Object { $_ -notin $granted })
 
     $org = Invoke-GraphGetAll -Uri 'https://graph.microsoft.com/v1.0/organization?$select=id,displayName,verifiedDomains'
     $tenantName = if ($org.Count -gt 0) { [string]$org[0].displayName } else { 'UnknownTenant' }
@@ -1867,7 +1702,7 @@ function Ensure-Prerequisites {
     }
 
     $Script:AuditData.Prerequisites = [ordered]@{
-        AuthenticationMode = $resolvedAuthMode
+        AuthenticationMode = 'Interactive'
         PowerShell = [string]$PSVersionTable.PSVersion
         GraphAuthModuleVersion = [string]$graphAuth.Version
         MissingScopes = $missing
@@ -1875,12 +1710,8 @@ function Ensure-Prerequisites {
         LicenseTier = $tier
     }
 
-    if ($resolvedAuthMode -eq 'Interactive' -and $missing.Count -gt 0) {
+    if ($missing.Count -gt 0) {
         Write-Stage -Level 'WARN' -Message ("Missing granted scopes: " + ($missing -join ', '))
-    }
-
-    if ($resolvedAuthMode -eq 'AppOnly') {
-        Write-Stage -Level 'WARN' -Message 'App-only mode selected. Delegated scope validation is not applicable; verify app permissions are admin-consented.'
     }
 
     if ($tier -eq 'Free') {
