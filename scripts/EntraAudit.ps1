@@ -108,6 +108,27 @@ function Load-Checkpoint {
                 $raw.Audit.PSObject.Properties | ForEach-Object {
                     $Script:AuditData[$_.Name] = $_.Value
                 }
+
+                if ($Script:AuditData.Contains('Sections') -and -not ($Script:AuditData.Sections -is [hashtable])) {
+                    $normalizedSections = [ordered]@{}
+                    if ($Script:AuditData.Sections -and $Script:AuditData.Sections.PSObject) {
+                        foreach ($p in $Script:AuditData.Sections.PSObject.Properties) {
+                            $normalizedSections[$p.Name] = $p.Value
+                        }
+                    }
+                    $Script:AuditData.Sections = $normalizedSections
+                }
+
+                if ($Script:AuditData.Contains('Csv') -and -not ($Script:AuditData.Csv -is [hashtable])) {
+                    $normalizedCsv = [ordered]@{}
+                    if ($Script:AuditData.Csv -and $Script:AuditData.Csv.PSObject) {
+                        foreach ($p in $Script:AuditData.Csv.PSObject.Properties) {
+                            $normalizedCsv[$p.Name] = $p.Value
+                        }
+                    }
+                    $Script:AuditData.Csv = $normalizedCsv
+                }
+
                 Write-Stage -Level 'WARN' -Message "Checkpoint found. Resuming from $($raw.SavedUtc)."
             }
         }
@@ -178,7 +199,10 @@ function Invoke-GraphGetAll {
             $all += @($res)
         }
 
-        $next = $res.'@odata.nextLink'
+        $next = $null
+        if ($res -and $res.PSObject -and ($res.PSObject.Properties.Name -contains '@odata.nextLink')) {
+            $next = $res.'@odata.nextLink'
+        }
     }
 
     return @($all)
@@ -271,7 +295,17 @@ function Add-SectionResult {
         return
     }
 
-    if ($Script:AuditData.Sections.Contains($Name) -and $Script:AuditData.Sections[$Name].Status -eq 'COMPLETED') {
+    $existingSection = $null
+    if ($Script:AuditData.Sections -is [hashtable]) {
+        if ($Script:AuditData.Sections.Contains($Name)) {
+            $existingSection = $Script:AuditData.Sections[$Name]
+        }
+    }
+    elseif ($Script:AuditData.Sections -and $Script:AuditData.Sections.PSObject -and ($Script:AuditData.Sections.PSObject.Properties.Name -contains $Name)) {
+        $existingSection = $Script:AuditData.Sections.$Name
+    }
+
+    if ($existingSection -and $existingSection.Status -eq 'COMPLETED') {
         Write-Stage -Level 'WARN' -Message "Section already completed in checkpoint: $Name"
         return
     }
@@ -302,7 +336,7 @@ function Add-SectionResult {
     catch {
         $duration = [Math]::Round(((Get-Date) - $sectionStart).TotalSeconds, 2)
         $status = Get-HttpStatusFromError -ErrorRecord $_
-        $state = if ($status -eq 403) { 'INSUFFICIENT PERMISSIONS' } elseif ($_.Exception.Message -match 'P2|premium') { 'REQUIRES P2' } else { 'ERROR' }
+        $state = if ($status -eq 403) { 'INSUFFICIENT PERMISSIONS' } elseif ($_.Exception.Message -match 'P2|premium') { 'REQUIRES P2' } else { 'INFO' }
 
         $finding = New-Finding -Section $Name -Severity $state -Title "$Name collection degraded" -Description $_.Exception.Message -Risk 'Section data is incomplete.' -RemediationSteps @('Ensure the required Graph scopes are granted with admin consent.','Ensure tenant licensing satisfies section requirements (P1/P2 where applicable).') -DocUrl 'https://learn.microsoft.com/graph/permissions-reference' -Endpoint ($Endpoints -join '; ')
 
@@ -962,7 +996,13 @@ function Invoke-LicensesSection {
     $p2Units = @($skuRows | Where-Object { $_.SkuPartNumber -match 'AAD_PREMIUM_P2|EMS_E5|M365_E5' } | Measure-Object -Property EnabledUnits -Sum).Sum
     if (-not $p2Units) { $p2Units = 0 }
 
-    $riskySectionUsed = ($Script:AuditData.Sections.Contains('RiskyIdentities') -and $Script:AuditData.Sections['RiskyIdentities'].Status -eq 'COMPLETED')
+    $riskySectionUsed = $false
+    if ($Script:AuditData.Sections -is [hashtable]) {
+        $riskySectionUsed = ($Script:AuditData.Sections.Contains('RiskyIdentities') -and $Script:AuditData.Sections['RiskyIdentities'].Status -eq 'COMPLETED')
+    }
+    elseif ($Script:AuditData.Sections -and $Script:AuditData.Sections.PSObject -and ($Script:AuditData.Sections.PSObject.Properties.Name -contains 'RiskyIdentities')) {
+        $riskySectionUsed = ($Script:AuditData.Sections.RiskyIdentities.Status -eq 'COMPLETED')
+    }
     if ($riskySectionUsed -and $p2Units -eq 0) {
         $findings += New-Finding -Section 'Licenses' -Severity 'WARNING' -Title 'Identity Protection/PIM usage without detected P2 capacity' -Description 'Risk/PIM features appear queried but no obvious P2-equivalent SKU capacity detected.' -Risk 'Feature entitlement mismatch can cause blind spots or unsupported configurations.' -RemediationSteps @('Validate tenant licensing assignments for Entra ID P2 features in use.') -DocUrl 'https://learn.microsoft.com/entra/fundamentals/licensing' -Endpoint '/v1.0/subscribedSkus'
     }
@@ -1032,10 +1072,7 @@ function Invoke-SecurityPostureSignalsSection {
         $secDefaultsEnabled = $true
     }
 
-    $caEnabled = 0
-    if ($Script:AuditData.Sections.Contains('ConditionalAccess') -and $Script:AuditData.Sections['ConditionalAccess'].Metrics.Contains('EnabledPolicies')) {
-        $caEnabled = [int]$Script:AuditData.Sections['ConditionalAccess'].Metrics.EnabledPolicies
-    }
+    $caEnabled = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'ConditionalAccess' -Metric 'EnabledPolicies' -Default 0)
 
     if ($secDefaultsEnabled -and $caEnabled -gt 0) {
         $findings += New-Finding -Section 'SecurityPostureSignals' -Severity 'WARNING' -Title 'Security defaults enabled alongside Conditional Access policies' -Description 'Both Security Defaults and Conditional Access controls appear active.' -Risk 'Overlapping controls can create policy conflicts and user friction.' -RemediationSteps @('Choose a single strategic control plane: mature Conditional Access or Security Defaults, not both.') -DocUrl 'https://learn.microsoft.com/entra/fundamentals/security-defaults' -Endpoint '/v1.0/policies/identitySecurityDefaultsEnforcementPolicy'
@@ -1106,6 +1143,39 @@ function Get-SeverityClass {
     }
 }
 
+function Get-SectionMetricValue {
+    param(
+        [Parameter(Mandatory)]$Data,
+        [Parameter(Mandatory)][string]$Section,
+        [Parameter(Mandatory)][string]$Metric,
+        $Default = 0
+    )
+
+    if (-not $Data -or -not $Data.Sections) {
+        return $Default
+    }
+
+    if (-not ($Data.Sections.PSObject.Properties.Name -contains $Section)) {
+        return $Default
+    }
+
+    $sectionObj = $Data.Sections.$Section
+    if (-not $sectionObj -or -not $sectionObj.Metrics) {
+        return $Default
+    }
+
+    if (-not ($sectionObj.Metrics.PSObject.Properties.Name -contains $Metric)) {
+        return $Default
+    }
+
+    $value = $sectionObj.Metrics.$Metric
+    if ($null -eq $value -or [string]::IsNullOrWhiteSpace([string]$value)) {
+        return $Default
+    }
+
+    return $value
+}
+
 function New-ReportHtml {
     param(
         [Parameter(Mandatory)]$Data,
@@ -1118,17 +1188,38 @@ function New-ReportHtml {
     $criticalTop = @($Data.Findings | Where-Object { $_.Severity -eq 'CRITICAL' } | Select-Object -First 5)
     $criticalNarrative = if ($criticalTop.Count -gt 0) { 'Critical identity risks were identified and should be remediated on a priority basis.' } else { 'No critical findings were identified in this run.' }
 
-    $summaryUsers = if ($Data.Sections.IdentityOverview.Metrics.TotalUsers) { [int]$Data.Sections.IdentityOverview.Metrics.TotalUsers } else { 0 }
-    $summaryApps = if ($Data.Sections.AppsAndServicePrincipals.Metrics.TotalApps) { [int]$Data.Sections.AppsAndServicePrincipals.Metrics.TotalApps } else { 0 }
-    $summaryPolicies = if ($Data.Sections.ConditionalAccess.Metrics.TotalPolicies) { [int]$Data.Sections.ConditionalAccess.Metrics.TotalPolicies } else { 0 }
+    $summaryUsers = [int](Get-SectionMetricValue -Data $Data -Section 'IdentityOverview' -Metric 'TotalUsers' -Default 0)
+    $summaryApps = [int](Get-SectionMetricValue -Data $Data -Section 'AppsAndServicePrincipals' -Metric 'TotalApps' -Default 0)
+    $summaryPolicies = [int](Get-SectionMetricValue -Data $Data -Section 'ConditionalAccess' -Metric 'TotalPolicies' -Default 0)
 
-    $usersVsGuests = @($Data.Sections.IdentityOverview.Metrics.MemberUsers, $Data.Sections.IdentityOverview.Metrics.GuestUsers)
-    $pimBars = @($Data.Sections.PIM.Metrics.EligibleAssignments, $Data.Sections.PIM.Metrics.ActiveAssignments)
-    $riskDonut = @($Data.Sections.RiskyIdentities.Metrics.HighRiskUsers, $Data.Sections.RiskyIdentities.Metrics.MediumRiskUsers, $Data.Sections.RiskyIdentities.Metrics.LowRiskUsers)
-    $mfaFunnel = @($Data.Sections.AuthenticationAndMFA.Metrics.UserRegistrationRecords, $Data.Sections.AuthenticationAndMFA.Metrics.MfaCapable, $Data.Sections.AuthenticationAndMFA.Metrics.MfaRegistered)
-    $caPie = @($Data.Sections.ConditionalAccess.Metrics.EnabledPolicies, $Data.Sections.ConditionalAccess.Metrics.DisabledPolicies, $Data.Sections.ConditionalAccess.Metrics.ReportOnlyPolicies)
+    $usersVsGuests = @(
+        [int](Get-SectionMetricValue -Data $Data -Section 'IdentityOverview' -Metric 'MemberUsers' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'IdentityOverview' -Metric 'GuestUsers' -Default 0)
+    )
+    $pimBars = @(
+        [int](Get-SectionMetricValue -Data $Data -Section 'PIM' -Metric 'EligibleAssignments' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'PIM' -Metric 'ActiveAssignments' -Default 0)
+    )
+    $riskDonut = @(
+        [int](Get-SectionMetricValue -Data $Data -Section 'RiskyIdentities' -Metric 'HighRiskUsers' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'RiskyIdentities' -Metric 'MediumRiskUsers' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'RiskyIdentities' -Metric 'LowRiskUsers' -Default 0)
+    )
+    $mfaFunnel = @(
+        [int](Get-SectionMetricValue -Data $Data -Section 'AuthenticationAndMFA' -Metric 'UserRegistrationRecords' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'AuthenticationAndMFA' -Metric 'MfaCapable' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'AuthenticationAndMFA' -Metric 'MfaRegistered' -Default 0)
+    )
+    $caPie = @(
+        [int](Get-SectionMetricValue -Data $Data -Section 'ConditionalAccess' -Metric 'EnabledPolicies' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'ConditionalAccess' -Metric 'DisabledPolicies' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'ConditionalAccess' -Metric 'ReportOnlyPolicies' -Default 0)
+    )
 
-    $expiryRows = @($Data.Csv.ExpiringSecretsAndCertificates)
+    $expiryRows = @()
+    if ($Data.Csv -and $Data.Csv.PSObject -and ($Data.Csv.PSObject.Properties.Name -contains 'ExpiringSecretsAndCertificates')) {
+        $expiryRows = @($Data.Csv.ExpiringSecretsAndCertificates)
+    }
     $expiryByMonth = @{}
     foreach ($row in $expiryRows) {
         try {
@@ -1139,8 +1230,12 @@ function New-ReportHtml {
         catch {}
     }
 
-    $grantCount = [int]($Data.Sections.AppsAndServicePrincipals.Metrics.SensitiveGrantCount)
-    $permBars = @($grantCount, [int]$Data.Sections.AppsAndServicePrincipals.Metrics.ExpiringOrExpiredCredentials, [int]$Data.Sections.AppsAndServicePrincipals.Metrics.OrphanedApps)
+    $grantCount = [int](Get-SectionMetricValue -Data $Data -Section 'AppsAndServicePrincipals' -Metric 'SensitiveGrantCount' -Default 0)
+    $permBars = @(
+        $grantCount,
+        [int](Get-SectionMetricValue -Data $Data -Section 'AppsAndServicePrincipals' -Metric 'ExpiringOrExpiredCredentials' -Default 0),
+        [int](Get-SectionMetricValue -Data $Data -Section 'AppsAndServicePrincipals' -Metric 'OrphanedApps' -Default 0)
+    )
 
     $sectionCards = foreach ($name in $Script:SectionOrder) {
         if (-not $Data.Sections.$name) { continue }
@@ -1676,6 +1771,19 @@ function Ensure-Prerequisites {
         'EntitlementManagement.Read.All'
     )
 
+    $baselineScopes = @(
+        'AuditLog.Read.All',
+        'Directory.Read.All',
+        'Policy.Read.All',
+        'RoleManagement.Read.Directory',
+        'Application.Read.All',
+        'Group.Read.All',
+        'User.Read.All',
+        'Reports.Read.All',
+        'Organization.Read.All',
+        'Device.Read.All'
+    )
+
     $existingContext = Get-MgContext -ErrorAction SilentlyContinue
     $canReuseContext = $false
     if ($existingContext) {
@@ -1693,11 +1801,22 @@ function Ensure-Prerequisites {
     }
 
     if (-not $canReuseContext) {
-        if ($TenantId) {
-            Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+        try {
+            if ($TenantId) {
+                Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope CurrentUser -NoWelcome | Out-Null
+            }
+            else {
+                Connect-MgGraph -Scopes $requiredScopes -ContextScope CurrentUser -NoWelcome | Out-Null
+            }
         }
-        else {
-            Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+        catch {
+            Write-Stage -Level 'WARN' -Message 'Full scope interactive login failed. Retrying with baseline scopes.'
+            if ($TenantId) {
+                Connect-MgGraph -TenantId $TenantId -Scopes $baselineScopes -ContextScope CurrentUser -NoWelcome | Out-Null
+            }
+            else {
+                Connect-MgGraph -Scopes $baselineScopes -ContextScope CurrentUser -NoWelcome | Out-Null
+            }
         }
     }
 
@@ -1776,13 +1895,13 @@ try {
     }
 
     $keyMetrics = [ordered]@{
-        TotalUsers = [int]$Script:AuditData.Sections.IdentityOverview.Metrics.TotalUsers
-        GuestUsers = [int]$Script:AuditData.Sections.IdentityOverview.Metrics.GuestUsers
-        TotalApps = [int]$Script:AuditData.Sections.AppsAndServicePrincipals.Metrics.TotalApps
-        OrphanedApps = [int]$Script:AuditData.Sections.AppsAndServicePrincipals.Metrics.OrphanedApps
-        EnabledCAPolicies = [int]$Script:AuditData.Sections.ConditionalAccess.Metrics.EnabledPolicies
-        RiskyUsers = [int]$Script:AuditData.Sections.RiskyIdentities.Metrics.RiskyUsers
-        NotMfaRegistered = [int]$Script:AuditData.Sections.AuthenticationAndMFA.Metrics.NotMfaRegistered
+        TotalUsers = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'IdentityOverview' -Metric 'TotalUsers' -Default 0)
+        GuestUsers = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'IdentityOverview' -Metric 'GuestUsers' -Default 0)
+        TotalApps = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'AppsAndServicePrincipals' -Metric 'TotalApps' -Default 0)
+        OrphanedApps = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'AppsAndServicePrincipals' -Metric 'OrphanedApps' -Default 0)
+        EnabledCAPolicies = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'ConditionalAccess' -Metric 'EnabledPolicies' -Default 0)
+        RiskyUsers = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'RiskyIdentities' -Metric 'RiskyUsers' -Default 0)
+        NotMfaRegistered = [int](Get-SectionMetricValue -Data $Script:AuditData -Section 'AuthenticationAndMFA' -Metric 'NotMfaRegistered' -Default 0)
         PostureScore = [int]$score.Score
     }
 
