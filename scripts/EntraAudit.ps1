@@ -469,6 +469,38 @@ function Test-ExistingInteractiveContext {
     }
 }
 
+function Open-LoginPageHint {
+    param([string]$ExpectedTenantId)
+
+    try {
+        $tenantSegment = if ([string]::IsNullOrWhiteSpace($ExpectedTenantId)) { 'common' } else { $ExpectedTenantId }
+        $url = "https://login.microsoftonline.com/$tenantSegment/oauth2/v2.0/authorize"
+        Start-Process $url | Out-Null
+        Write-Stage -Level 'INFO' -Message 'Opened a browser login page to make sign-in visible before Graph interactive auth.'
+    }
+    catch {
+        Write-Stage -Level 'WARN' -Message 'Could not open browser login hint page automatically.'
+    }
+}
+
+function Try-AppOnlyFallbackAuth {
+    param([string]$ExpectedTenantId)
+
+    if (-not $ExpectedTenantId) {
+        throw 'Cannot fallback to AppOnly without -TenantId.'
+    }
+
+    $choice = Read-Host 'Interactive auth failed. Switch to AppOnly client-secret login now? (y/n)'
+    if ($choice -notin @('y','Y','yes','YES')) {
+        throw 'Interactive authentication failed and AppOnly fallback was declined.'
+    }
+
+    $appCreds = Resolve-AppOnlyCredentials
+    $clientSecretCredential = New-Object System.Management.Automation.PSCredential($appCreds.ClientId, $appCreds.Secret)
+    Write-Stage -Level 'WARN' -Message ("Falling back to AppOnly login for client id: $($appCreds.ClientId)")
+    Connect-MgGraph -TenantId $ExpectedTenantId -ClientSecretCredential $clientSecretCredential -NoWelcome | Out-Null
+}
+
 function Invoke-IdentityOverviewSection {
     $users = Invoke-GraphGetAll -Uri 'https://graph.microsoft.com/beta/users?$select=id,userPrincipalName,mail,userType,accountEnabled,createdDateTime,signInActivity,assignedLicenses'
     $domains = $users | ForEach-Object {
@@ -1797,11 +1829,19 @@ function Ensure-Prerequisites {
         }
         else {
             Write-Stage -Level 'INFO' -Message 'No valid interactive Graph session found. Opening browser sign-in.'
-            if ($TenantId) {
-                Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+            Open-LoginPageHint -ExpectedTenantId $TenantId
+            try {
+                if ($TenantId) {
+                    Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+                }
+                else {
+                    Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+                }
             }
-            else {
-                Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+            catch {
+                Write-Stage -Level 'WARN' -Message 'Interactive browser sign-in failed in this terminal context.'
+                Try-AppOnlyFallbackAuth -ExpectedTenantId $TenantId
+                $resolvedAuthMode = 'AppOnly'
             }
         }
     }

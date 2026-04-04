@@ -51,7 +51,8 @@ In `Auto` mode, the script:
 - Uses AppOnly automatically if app credentials are provided
 - Otherwise attempts Interactive login
 - Reuses an existing valid Graph interactive session if already signed in
-- Opens browser interactive sign-in if no valid session exists
+- Opens a visible Microsoft sign-in browser page if no valid session exists
+- If interactive auth still fails, prompts to switch to AppOnly client-secret login
 
 ## With Delta and CSV Exports
 ```powershell
