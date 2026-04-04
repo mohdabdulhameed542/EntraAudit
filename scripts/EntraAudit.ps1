@@ -1676,11 +1676,29 @@ function Ensure-Prerequisites {
         'EntitlementManagement.Read.All'
     )
 
-    if ($TenantId) {
-        Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+    $existingContext = Get-MgContext -ErrorAction SilentlyContinue
+    $canReuseContext = $false
+    if ($existingContext) {
+        $tenantMatches = (-not $TenantId) -or (-not $existingContext.TenantId) -or ($existingContext.TenantId -eq $TenantId)
+        if ($tenantMatches) {
+            try {
+                Invoke-MgGraphRequest -Method GET -Uri 'https://graph.microsoft.com/v1.0/organization?$top=1' -OutputType PSObject | Out-Null
+                $canReuseContext = $true
+                Write-Stage -Level 'OK' -Message 'Reusing existing Microsoft Graph session.'
+            }
+            catch {
+                $canReuseContext = $false
+            }
+        }
     }
-    else {
-        Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+
+    if (-not $canReuseContext) {
+        if ($TenantId) {
+            Connect-MgGraph -TenantId $TenantId -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+        }
+        else {
+            Connect-MgGraph -Scopes $requiredScopes -ContextScope Process -NoWelcome | Out-Null
+        }
     }
 
     $ctx = Get-MgContext
