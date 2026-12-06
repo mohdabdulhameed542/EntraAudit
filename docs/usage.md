@@ -16,7 +16,7 @@ Each run creates a directory under `./output/`. To choose its location, pass a n
 
 ## Compare audits and run individual checks
 
-Pass a previous EntraAudit 2.x `summary.json` from the same tenant to write `delta.json` and include the comparison in the HTML report.
+Pass a `summary.json` from an earlier run against the same tenant to write `delta.json` and include the comparison in the HTML report.
 
 ```powershell
 Invoke-EntraAudit -Check Groups,Devices -OutputPath ./output/this-week `
@@ -31,7 +31,7 @@ Get-EADevices -InactiveDays 120
 
 ## Certificate-based app authentication
 
-Upload the public certificate to the app registration, and place the matching certificate with its private key in the runner's certificate store. Grant the app registration the Microsoft Graph application permissions for the selected checks and obtain administrator consent. [See the application column in the permissions matrix.](permissions.md)
+Upload the public certificate to the app registration, and place the matching certificate with its private key in the runner's certificate store. Grant the app registration the Microsoft Graph application permissions for the selected checks and obtain administrator consent. For each check you run, grant the application permission listed in the Permission column of the [permissions matrix](permissions.md).
 
 Replace the placeholders with the app's client ID, the tenant ID or domain, and the certificate thumbprint. Run the audit in the same PowerShell process as the connection. [Microsoft Graph PowerShell authentication](https://learn.microsoft.com/powershell/module/microsoft.graph.authentication/connect-mggraph)
 
