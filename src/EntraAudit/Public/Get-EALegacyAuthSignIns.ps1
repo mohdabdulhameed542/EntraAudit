@@ -10,13 +10,13 @@ function Get-EALegacyAuthSignIns {
 
     Invoke-EACheck -Name LegacyAuthSignIns -Collect {
         $since = $AsOf.AddDays(-$LookbackDays).UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ')
-        # Values documented for clientAppUsed on the Learn sign-in log pages.
+        # Legacy client names from https://learn.microsoft.com/entra/identity/monitoring-health/howto-customize-filter-logs#legacy-authentication-client-details
         $clients = 'Authenticated SMTP', 'Autodiscover', 'Exchange ActiveSync', 'Exchange Online PowerShell',
             'Exchange Web Services', 'IMAP4', 'MAPI over HTTP', 'Offline Address Book',
             'Other clients', 'Outlook Anywhere (RPC over HTTP)', 'Outlook Service', 'POP3', 'Reporting Web Services'
         $until = $AsOf.UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ')
-        $events = Get-MgAuditLogSignIn -All -Filter "createdDateTime ge $since and createdDateTime le $until" -Property Id,UserPrincipalName,ClientAppUsed,Status -ErrorAction Stop |
-            Where-Object ClientAppUsed -In $clients
+        $clientFilter = ($clients | ForEach-Object { "clientAppUsed eq '$($_.Replace("'", "''"))'" }) -join ' or '
+        $events = Get-MgAuditLogSignIn -All -Filter "createdDateTime ge $since and createdDateTime le $until and ($clientFilter)" -ErrorAction Stop
         foreach ($signIn in $events) {
             $severity = 'Low'
             $detail = 'Legacy client sign-in did not report success.'

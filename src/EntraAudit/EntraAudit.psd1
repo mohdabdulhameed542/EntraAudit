@@ -1,6 +1,6 @@
 @{
     RootModule = 'EntraAudit.psm1'
-    ModuleVersion = '2.0.0'
+    ModuleVersion = '0.1.0'
     GUID = 'f409096a-162f-4bb4-9b1f-c6137e0940d2'
     Author = 'Abdul Hameed Mohammad'
     Copyright = 'Copyright (c) 2026 Abdul Hameed Mohammad'
@@ -44,7 +44,7 @@
     PrivateData = @{
         PSData = @{
             Tags = @('EntraID', 'MicrosoftGraph', 'Audit', 'ReadOnly')
-            ReleaseNotes = 'Rewrites EntraAudit as a read-only module and incorporates the TenantHygiene check scope.'
+            ReleaseNotes = 'Initial release. See CHANGELOG.md.'
         }
     }
 }

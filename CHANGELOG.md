@@ -1,22 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-12-06
 
-- CSV exports prefix formula-like text with a single quote and pass non-string values through to the writer.
-- PowerShell 7.4 is the minimum supported version. CI runs the checks in a PowerShell 7.4 container alongside Windows and Ubuntu runners.
-- Graph module installation uses minimum-inclusive version ranges. The required modules need version 2.41.0 or later and must share a version.
-- Audit comparisons keep duplicate findings, use stable IDs for tenant settings, and count added, resolved, unchanged, and severity-changed findings.
-- The scoring guide explains deductions, score limits, and how skipped or failed checks affect the score.
-- The README has a shorter Quickstart. The usage guide covers selected checks, prior reports, and certificate-based app authentication.
-- The permissions guide describes SDK metadata and endpoint requirements directly.
+Initial release of EntraAudit, a read-only PowerShell module for auditing a Microsoft Entra tenant through Microsoft Graph.
 
-## 2.0.0 - 2026-12-06
-
-- Released EntraAudit as a read-only PowerShell module, incorporating the seven-check scope of TenantHygiene and carrying over tenant inventory and posture checks from the original audit script.
-- Replaced the neon report with a self-contained HTML report, CSVs per check, a summary JSON, and an optional finding delta. Removed checkpoint and resume.
-- Added certificate thumbprint authentication for app-only runs and removed client-secret authentication.
-- Added a permissions matrix, severity-based scoring, mock-only Pester coverage, and Windows and Ubuntu CI.
-
-## 1.0.0 - 2026-04-04
-
-- Released the original single-script Microsoft Entra audit with an HTML report, CSV exports, posture score, and snapshot comparison.
+- Seventeen checks cover tenant inventory, stale accounts, guests, application credentials, privileged application permissions, PIM, sign-in controls, risky identities, devices, licenses and external collaboration.
+- Each run writes a self-contained HTML report, one CSV per check and a summary JSON, and can compare against a prior report to list added, resolved, unchanged and severity-changed findings.
+- Scoring is severity-based. Skipped and failed checks, for example when a license or permission is missing, are reported and kept out of the score.
+- App-only runs authenticate with a certificate thumbprint. Client secrets are not supported.
+- CSV exports prefix formula-like text with a single quote.
+- PowerShell 7.4 is the minimum version. The Microsoft Graph modules must be 2.41.0 or later and share one version.
+- The Conditional Access check treats a legacy-client block as broad when it excludes at most five users and groups, and lists those exclusions. The legacy sign-in check filters on client app on the server, and the weak MFA check raises severity for accounts with an admin role.
+- Pester tests mock every Graph call. CI runs on Windows and Ubuntu and in a PowerShell 7.4 container.

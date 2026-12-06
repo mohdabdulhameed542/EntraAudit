@@ -5,12 +5,22 @@ function Get-EAWeakMfaMethods {
 
     Invoke-EACheck -Name WeakMfaMethods -Collect {
         $registrations = Get-MgReportAuthenticationMethodUserRegistrationDetail -All -ErrorAction Stop
-        $weak = 'mobilePhone', 'alternateMobilePhone', 'officePhone', 'sms', 'voiceMobile', 'voiceAlternateMobile', 'voiceOffice'
+        # Phone-based values of methodsRegistered. The list endpoint omits disabled users.
+        $weak = 'mobilePhone', 'alternateMobilePhone', 'officePhone'
         $otherMfa = 'microsoftAuthenticatorPush', 'softwareOneTimePasscode', 'hardwareOneTimePasscode', 'fido2',
-            'windowsHelloForBusiness', 'passKeyDeviceBound', 'platformCredential', 'x509Certificate', 'microsoftAuthenticatorPasswordless'
+            'windowsHelloForBusiness', 'passKeyDeviceBound', 'x509Certificate', 'microsoftAuthenticatorPasswordless'
         foreach ($registration in $registrations) {
+            if ($registration.UserType -and $registration.UserType -ne 'member') {
+                continue
+            }
             if ($registration.IsMfaRegistered -eq $false) {
-                Get-EARow -Code NoMfaRegistration -ObjectId $registration.Id -Name $registration.UserPrincipalName -Severity High -Detail 'No MFA method is registered.'
+                $detail = 'No MFA method is registered.'
+                $severity = 'High'
+                if ($registration.IsAdmin -eq $true) {
+                    $detail = 'No MFA method is registered for an account with an admin role.'
+                    $severity = 'Critical'
+                }
+                Get-EARow -Code NoMfaRegistration -ObjectId $registration.Id -Name $registration.UserPrincipalName -Severity $severity -Detail $detail
                 continue
             }
 
@@ -20,7 +30,12 @@ function Get-EAWeakMfaMethods {
                 if (@($registration.MethodsRegistered | Where-Object { $_ -in $otherMfa }).Count) {
                     $severity = 'Low'
                 }
-                Get-EARow -Code WeakMfaRegistered -ObjectId $registration.Id -Name $registration.UserPrincipalName -Severity $severity -Value ($methods -join ', ') -Detail 'Phone-based authentication method is registered.'
+                $detail = 'Phone-based authentication method is registered.'
+                if ($registration.IsAdmin -eq $true) {
+                    $detail = 'Phone-based authentication method is registered for an account with an admin role.'
+                    $severity = if ($severity -eq 'Low') { 'Medium' } else { 'High' }
+                }
+                Get-EARow -Code WeakMfaRegistered -ObjectId $registration.Id -Name $registration.UserPrincipalName -Severity $severity -Value ($methods -join ', ') -Detail $detail
             }
         }
     }

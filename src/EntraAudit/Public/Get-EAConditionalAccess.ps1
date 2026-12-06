@@ -12,6 +12,8 @@ function Get-EAConditionalAccess {
             Get-EAMetric -Name "$state policies" -Value @($policies | Where-Object State -EQ $state).Count
         }
 
+        # Microsoft recommends excluding at least one emergency access account, so a small exclusion list still counts as broad.
+        $broadExclusionLimit = 5
         $legacyBlockPolicies = 0
         $blocksActiveSync = $false
         $blocksOtherLegacy = $false
@@ -34,8 +36,10 @@ function Get-EAConditionalAccess {
             }
             $legacyBlockPolicies++
 
+            $excludedUsers = @($users.ExcludeUsers | Where-Object { $_ })
+            $excludedGroups = @($users.ExcludeGroups | Where-Object { $_ })
             if ('All' -in $users.IncludeUsers -and 'All' -in $apps.IncludeApplications -and
-                !$users.ExcludeUsers -and !$users.ExcludeGroups -and !$users.ExcludeRoles -and
+                ($excludedUsers.Count + $excludedGroups.Count) -le $broadExclusionLimit -and !$users.ExcludeRoles -and
                 !$users.ExcludeGuestsOrExternalUsers.GuestOrExternalUserTypes -and !$apps.ExcludeApplications -and
                 (!$conditions.Locations.IncludeLocations -or 'All' -in $conditions.Locations.IncludeLocations) -and
                 (!$conditions.Platforms.IncludePlatforms -or 'all' -in $conditions.Platforms.IncludePlatforms) -and
@@ -43,13 +47,16 @@ function Get-EAConditionalAccess {
                 !$conditions.Devices.DeviceFilter.Rule -and !$conditions.UserRiskLevels -and
                 !$conditions.SignInRiskLevels -and !$conditions.AuthenticationFlows.TransferMethods -and
                 !$conditions.InsiderRiskLevels) {
+                if ($excludedUsers.Count + $excludedGroups.Count) {
+                    Get-EARow -Code LegacyBlockExclusions -ObjectId $policy.Id -Name $policy.DisplayName -Value ($excludedUsers.Count + $excludedGroups.Count) -Detail "Broad legacy block excludes $($excludedUsers.Count) users and $($excludedGroups.Count) groups."
+                }
                 $blocksActiveSync = $blocksActiveSync -or $activeSync
                 $blocksOtherLegacy = $blocksOtherLegacy -or $otherLegacy
             }
         }
         Get-EAMetric -Name 'Enabled policies blocking a legacy client category' -Value $legacyBlockPolicies
         if (!$blocksActiveSync -or !$blocksOtherLegacy) {
-            Get-EARow -Code NoBroadLegacyBlock -ObjectId 'tenant' -Name 'Legacy authentication' -Severity High -Detail 'At least one legacy client category has no enabled policy blocking it for all users and apps without exclusions or narrower conditions.'
+            Get-EARow -Code NoBroadLegacyBlock -ObjectId 'tenant' -Name 'Legacy authentication' -Severity High -Detail "At least one legacy client category has no enabled policy blocking it for all users and apps. Up to $broadExclusionLimit excluded users and groups are tolerated; role or guest exclusions and narrower conditions are not."
         }
     }
 }

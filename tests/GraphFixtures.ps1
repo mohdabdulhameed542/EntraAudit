@@ -2,7 +2,7 @@ function Initialize-EAGraphMock {
     Mock Connect-MgGraph -ModuleName EntraAudit
     Mock Get-MgContext -ModuleName EntraAudit { [pscustomobject]@{ TenantId = 'example-tenant' } }
     Mock Get-MgUser -ModuleName EntraAudit
-    Mock Get-MgOrganization -ModuleName EntraAudit { [pscustomobject]@{ DisplayName = 'Example research tenant' } }
+    Mock Get-MgOrganization -ModuleName EntraAudit { [pscustomobject]@{ DisplayName = 'Example tenant' } }
     Mock Get-MgGroup -ModuleName EntraAudit
     Mock Get-MgGroupOwner -ModuleName EntraAudit { [pscustomobject]@{ Id = 'owner-1' } }
     Mock Get-MgApplication -ModuleName EntraAudit
@@ -66,9 +66,7 @@ function Initialize-EAGraphMock {
     Mock Get-MgRoleManagementDirectoryRoleAssignmentScheduleInstance -ModuleName EntraAudit
     Mock Get-MgRoleManagementDirectoryRoleEligibilityScheduleInstance -ModuleName EntraAudit
     Mock Get-MgAuditLogDirectoryAudit -ModuleName EntraAudit
-    Mock Get-MgAuditLogSignIn -ModuleName EntraAudit {
-        [pscustomobject]@{ Id = 'modern-event'; ClientAppUsed = 'Browser'; Status = @{ ErrorCode = 0 } }
-    }
+    Mock Get-MgAuditLogSignIn -ModuleName EntraAudit
     Mock Get-MgReportAuthenticationMethodUserRegistrationDetail -ModuleName EntraAudit {
         [pscustomobject]@{ Id = 'registered'; IsMfaRegistered = $true; MethodsRegistered = @('fido2') }
     }

@@ -1,7 +1,7 @@
 function ConvertTo-EARiskRow {
     param($Identity, [string]$Code, [string]$Name)
 
-    if ($Identity.RiskState -in 'atRisk', 'confirmedCompromised', 'confirmedSuspicious') {
+    if ($Identity.RiskState -in 'atRisk', 'confirmedCompromised') {
         $severity = 'Medium'
         if ($Identity.RiskLevel -eq 'high' -or $Identity.RiskState -eq 'confirmedCompromised') {
             $severity = 'High'

@@ -91,7 +91,37 @@ Describe 'Tenant checks with mocked Graph' {
                 Id = 'scoped'; State = 'enabled'; GrantControls = @{ BuiltInControls = @('block') }
                 Conditions = @{
                     ClientAppTypes = 'exchangeActiveSync', 'other'
-                    Users = @{ IncludeUsers = @('All'); ExcludeGroups = @('excluded') }
+                    Users = @{ IncludeUsers = @('All'); ExcludeRoles = @('excluded-role') }
+                    Applications = @{ IncludeApplications = @('All') }
+                }
+            }
+        }
+        (Get-EAConditionalAccess).Rows.Code | Should -Contain 'NoBroadLegacyBlock'
+    }
+
+    It 'treats a legacy block with one break-glass exclusion as broad and records the exclusion' {
+        Mock Get-MgIdentityConditionalAccessPolicy -ModuleName EntraAudit {
+            [pscustomobject]@{
+                Id = 'break-glass'; State = 'enabled'; GrantControls = @{ BuiltInControls = @('block') }
+                Conditions = @{
+                    ClientAppTypes = 'exchangeActiveSync', 'other'
+                    Users = @{ IncludeUsers = @('All'); ExcludeUsers = @('00000000-0000-0000-0000-000000000000') }
+                    Applications = @{ IncludeApplications = @('All') }
+                }
+            }
+        }
+        $result = Get-EAConditionalAccess
+        $result.Rows.Code | Should -Not -Contain 'NoBroadLegacyBlock'
+        ($result.Rows | Where-Object Code -EQ 'LegacyBlockExclusions').Detail | Should -Be 'Broad legacy block excludes 1 users and 0 groups.'
+    }
+
+    It 'does not count a legacy block that excludes more than five users and groups as broad' {
+        Mock Get-MgIdentityConditionalAccessPolicy -ModuleName EntraAudit {
+            [pscustomobject]@{
+                Id = 'many'; State = 'enabled'; GrantControls = @{ BuiltInControls = @('block') }
+                Conditions = @{
+                    ClientAppTypes = 'exchangeActiveSync', 'other'
+                    Users = @{ IncludeUsers = @('All'); ExcludeUsers = @('a', 'b', 'c'); ExcludeGroups = @('d', 'e', 'f') }
                     Applications = @{ IncludeApplications = @('All') }
                 }
             }
@@ -115,6 +145,39 @@ Describe 'Tenant checks with mocked Graph' {
         $result = Get-EAConditionalAccess
         $result.Rows.Code | Should -Not -Contain 'NoBroadLegacyBlock'
         ($result.Rows | Where-Object Name -EQ 'Enabled policies blocking a legacy client category').Value | Should -Be '2'
+    }
+
+    It 'filters legacy sign-ins on the server by client app' {
+        Initialize-EAExampleGraphMock
+        $null = Get-EALegacyAuthSignIns -AsOf ([datetimeoffset]'2026-12-06T12:00:00Z')
+        Should -Invoke Get-MgAuditLogSignIn -ModuleName EntraAudit -ParameterFilter {
+            $Filter -like "*clientAppUsed eq 'IMAP4'*" -and $Filter -like "*or clientAppUsed eq 'POP3'*" -and -not $Property
+        }
+    }
+
+    It 'ignores riskState values that Graph does not define' {
+        Mock Get-MgRiskyUser -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'u1'; UserPrincipalName = 'alex@example.test'; RiskState = 'confirmedSuspicious'; RiskLevel = 'high' }
+        }
+        @((Get-EARiskyUsers).Rows | Where-Object Severity).Count | Should -Be 0
+    }
+
+    It 'rates weak MFA registrations by admin role, account type and other methods' {
+        Mock Get-MgReportAuthenticationMethodUserRegistrationDetail -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'phone-only'; UserType = 'member'; IsAdmin = $false; IsMfaRegistered = $true; MethodsRegistered = @('mobilePhone') }
+            [pscustomobject]@{ Id = 'phone-admin'; UserType = 'member'; IsAdmin = $true; IsMfaRegistered = $true; MethodsRegistered = @('officePhone') }
+            [pscustomobject]@{ Id = 'phone-plus-app'; UserType = 'member'; IsAdmin = $false; IsMfaRegistered = $true; MethodsRegistered = @('alternateMobilePhone', 'microsoftAuthenticatorPush') }
+            [pscustomobject]@{ Id = 'sms-label'; UserType = 'member'; IsAdmin = $false; IsMfaRegistered = $true; MethodsRegistered = @('sms') }
+            [pscustomobject]@{ Id = 'guest'; UserType = 'guest'; IsAdmin = $false; IsMfaRegistered = $false; MethodsRegistered = @() }
+            [pscustomobject]@{ Id = 'none-admin'; UserType = 'member'; IsAdmin = $true; IsMfaRegistered = $false; MethodsRegistered = @() }
+        }
+        $rows = (Get-EAWeakMfaMethods).Rows
+        ($rows | Where-Object ObjectId -EQ 'phone-only').Severity | Should -Be 'Medium'
+        ($rows | Where-Object ObjectId -EQ 'phone-admin').Severity | Should -Be 'High'
+        ($rows | Where-Object ObjectId -EQ 'phone-plus-app').Severity | Should -Be 'Low'
+        ($rows | Where-Object ObjectId -EQ 'none-admin').Severity | Should -Be 'Critical'
+        $rows.ObjectId | Should -Not -Contain 'sms-label'
+        $rows.ObjectId | Should -Not -Contain 'guest'
     }
 
     It 'skips on Graph 403 and a licensing error while other checks complete' {
