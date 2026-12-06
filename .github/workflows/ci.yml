@@ -1,0 +1,33 @@
+name: PowerShell checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        run: |
+          $manifest = Import-PowerShellDataFile ./src/EntraAudit/EntraAudit.psd1
+          Install-PSResource -Name Pester -Version '[5.7.1,)' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name PSScriptAnalyzer -Scope CurrentUser -TrustRepository
+          foreach ($requirement in $manifest.RequiredModules) {
+              Install-PSResource -Name $requirement.ModuleName -Version $requirement.ModuleVersion -Scope CurrentUser -TrustRepository
+          }
+      - name: Run checks
+        run: ./build/Invoke-Checks.ps1

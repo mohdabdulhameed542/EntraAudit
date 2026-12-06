@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EntraAudit | Entra ID audit</title>
+<style>
+:root { color-scheme: light; font: 16px/1.55 system-ui,sans-serif; color: #182634; background: #f4f6f8; }
+body { margin: 0; }
+main { max-width: 74rem; margin: auto; padding: 2rem clamp(1rem,4vw,3rem); }
+header, section { background: #fff; border: 1px solid #d8e2e9; border-radius: .55rem; margin-bottom: 1rem; padding: 1.25rem; }
+header { border-top: .4rem solid #12645c; }
+h1, h2, p { margin: 0 0 .65rem; }
+h1 { line-height: 1.15; }
+a { color: #0b5d56; text-underline-offset: .15em; }
+nav ul { display: flex; flex-wrap: wrap; gap: .25rem 1.35rem; padding-left: 1.2rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: .45rem .65rem; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #e8f0f2; }
+td { border-top: 1px solid #d8e2e9; }
+.sample { color: #633d06; background: #fff2d5; padding: .55rem .75rem; }
+@media print { main { max-width: none; padding: 0; } tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Microsoft Entra ID audit</h1>
+<p class="sample"><strong>Sample data.</strong> Generated from mocked Graph responses.</p>
+<p>Tenant <strong>example-tenant</strong> &middot; 2026-12-06T12:00:00.0000000+00:00</p>
+<p>Posture score <strong>0/100</strong> (audit heuristic)</p>
+<p>16 of 17 selected checks completed.</p>
+</header><section aria-labelledby="overview"><h2 id="overview">Check summary</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Check</th>
+<th scope="col">Status</th>
+<th scope="col">Findings</th>
+<th scope="col">Reason</th>
+</tr></thead><tbody>
+<tr>
+<td>TenantOverview</td>
+<td>Completed</td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>StaleAccounts</td>
+<td>Completed</td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>Guests</td>
+<td>Completed</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>AppCredentialExpiry</td>
+<td>Completed</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>PrivilegedAppPermissions</td>
+<td>Completed</td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>UnusedPimRoles</td>
+<td>Completed</td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>LegacyAuthSignIns</td>
+<td>Completed</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>WeakMfaMethods</td>
+<td>Completed</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>Groups</td>
+<td>Completed</td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>AdministrativeUnits</td>
+<td>Completed</td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>ConditionalAccess</td>
+<td>Completed</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>RiskyUsers</td>
+<td>Completed</td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>RiskyServicePrincipals</td>
+<td>Skipped</td>
+<td>0</td>
+<td>Graph returned 403 Forbidden for workload identity risk.</td>
+</tr>
+<tr>
+<td>Devices</td>
+<td>Completed</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>LicenseSummary</td>
+<td>Completed</td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>ExternalCollaboration</td>
+<td>Completed</td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>AdminRoleAssignments</td>
+<td>Completed</td>
+<td>0</td>
+<td></td>
+</tr>
+</tbody></table></div>
+<nav aria-label="Check sections"><ul>
+<li><a href="#check-TenantOverview">TenantOverview</a></li>
+<li><a href="#check-StaleAccounts">StaleAccounts</a></li>
+<li><a href="#check-Guests">Guests</a></li>
+<li><a href="#check-AppCredentialExpiry">AppCredentialExpiry</a></li>
+<li><a href="#check-PrivilegedAppPermissions">PrivilegedAppPermissions</a></li>
+<li><a href="#check-UnusedPimRoles">UnusedPimRoles</a></li>
+<li><a href="#check-LegacyAuthSignIns">LegacyAuthSignIns</a></li>
+<li><a href="#check-WeakMfaMethods">WeakMfaMethods</a></li>
+<li><a href="#check-Groups">Groups</a></li>
+<li><a href="#check-AdministrativeUnits">AdministrativeUnits</a></li>
+<li><a href="#check-ConditionalAccess">ConditionalAccess</a></li>
+<li><a href="#check-RiskyUsers">RiskyUsers</a></li>
+<li><a href="#check-RiskyServicePrincipals">RiskyServicePrincipals</a></li>
+<li><a href="#check-Devices">Devices</a></li>
+<li><a href="#check-LicenseSummary">LicenseSummary</a></li>
+<li><a href="#check-ExternalCollaboration">ExternalCollaboration</a></li>
+<li><a href="#check-AdminRoleAssignments">AdminRoleAssignments</a></li>
+</ul></nav></section>
+<section id="check-TenantOverview"><h2>TenantOverview</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Tenant</td>
+<td></td>
+<td>Example research tenant</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Users</td>
+<td></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Enabled users</td>
+<td></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Guests</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Groups</td>
+<td></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>App registrations</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Service principals</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-StaleAccounts"><h2>StaleAccounts</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>StaleAccount</td>
+<td>u1</td>
+<td>alex@example.test</td>
+<td>Medium</td>
+<td>2026-01-01T00:00:00.0000000+00:00</td>
+<td>Account is at least 90 days old and has no recorded successful sign-in.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-Guests"><h2>Guests</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Guest accounts</td>
+<td></td>
+<td>3</td>
+<td></td>
+</tr>
+<tr>
+<td>UnredeemedGuest</td>
+<td>g1</td>
+<td>sam@example.test</td>
+<td>Low</td>
+<td>2026-01-01T00:00:00.0000000+00:00</td>
+<td>Invitation has been pending for at least 90 days.</td>
+</tr>
+<tr>
+<td>StaleGuest</td>
+<td>g3</td>
+<td>partner@example.test</td>
+<td>Medium</td>
+<td>2026-06-15T00:00:00.0000000+00:00</td>
+<td>Guest has no recorded successful sign-in in the last 90 days.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-AppCredentialExpiry"><h2>AppCredentialExpiry</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>ApplicationPasswordCredentials</td>
+<td>app1/secret1</td>
+<td>Research &amp; Analytics</td>
+<td>Medium</td>
+<td>2026-12-23T00:00:00.0000000+00:00</td>
+<td>Credential expires within 30 days or has expired.</td>
+</tr>
+<tr>
+<td>ServicePrincipalKeyCredentials</td>
+<td>app2/cert1</td>
+<td>Research gateway</td>
+<td>High</td>
+<td>2026-11-30T00:00:00.0000000+00:00</td>
+<td>Credential expires within 30 days or has expired.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-PrivilegedAppPermissions"><h2>PrivilegedAppPermissions</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>PrivilegedAppPermission</td>
+<td>app1/powerful</td>
+<td>Research &amp; Analytics</td>
+<td>High</td>
+<td>Directory.ReadWrite.All</td>
+<td>Microsoft Graph application permission.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-UnusedPimRoles"><h2>UnusedPimRoles</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Lookback days</td>
+<td></td>
+<td>30</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Current eligibilities old enough to review</td>
+<td></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>UnusedPimEligibility</td>
+<td>eligibility1</td>
+<td>Global Administrator</td>
+<td>Low</td>
+<td>u1</td>
+<td>No successful activation was observed in the last 30 days of available audit data.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-LegacyAuthSignIns"><h2>LegacyAuthSignIns</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>LegacyAuthSignIn</td>
+<td>legacy</td>
+<td>alex@example.test</td>
+<td>High</td>
+<td>IMAP4</td>
+<td>Successful sign-in using a legacy client category.</td>
+</tr>
+<tr>
+<td>LegacyAuthSignIn</td>
+<td>legacy-failed</td>
+<td>alex@example.test</td>
+<td>Low</td>
+<td>POP3</td>
+<td>Legacy client sign-in did not report success.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-WeakMfaMethods"><h2>WeakMfaMethods</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>WeakMfaRegistered</td>
+<td>u1</td>
+<td>alex@example.test</td>
+<td>Medium</td>
+<td>mobilePhone</td>
+<td>Phone-based authentication method is registered.</td>
+</tr>
+<tr>
+<td>NoMfaRegistration</td>
+<td>u2</td>
+<td>active@example.test</td>
+<td>High</td>
+<td></td>
+<td>No MFA method is registered.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-Groups"><h2>Groups</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>OwnerlessGroup</td>
+<td>group1</td>
+<td>&lt;Lab admins&gt;</td>
+<td>High</td>
+<td></td>
+<td>Graph returned no group owners.</td>
+</tr>
+<tr>
+<td>RoleAssignableGroup</td>
+<td>group1</td>
+<td>&lt;Lab admins&gt;</td>
+<td></td>
+<td></td>
+<td>Group can hold Microsoft Entra directory roles.</td>
+</tr>
+<tr>
+<td>DynamicGroup</td>
+<td>group2</td>
+<td>Research team</td>
+<td></td>
+<td>On</td>
+<td>(user.department -eq &quot;Research&quot;)</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-AdministrativeUnits"><h2>AdministrativeUnits</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Administrative units</td>
+<td></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>RestrictedManagement</td>
+<td>au-1</td>
+<td>Research</td>
+<td></td>
+<td>True</td>
+<td>Restricted management setting.</td>
+</tr>
+<tr>
+<td>RestrictedManagement</td>
+<td>au-2</td>
+<td>Support</td>
+<td></td>
+<td>False</td>
+<td>Restricted management setting.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-ConditionalAccess"><h2>ConditionalAccess</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>enabled policies</td>
+<td></td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>enabledForReportingButNotEnforced policies</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>disabled policies</td>
+<td></td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>PolicyState</td>
+<td>report-only</td>
+<td>Legacy client block pilot</td>
+<td></td>
+<td>enabledForReportingButNotEnforced</td>
+<td></td>
+</tr>
+<tr>
+<td>ManyUserExclusions</td>
+<td>report-only</td>
+<td>Legacy client block pilot</td>
+<td>Medium</td>
+<td>10</td>
+<td>Policy directly excludes at least 10 users.</td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Enabled policies blocking a legacy client category</td>
+<td></td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>NoBroadLegacyBlock</td>
+<td>tenant</td>
+<td>Legacy authentication</td>
+<td>High</td>
+<td></td>
+<td>At least one legacy client category has no enabled policy blocking it for all users and apps without exclusions or narrower conditions.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-RiskyUsers"><h2>RiskyUsers</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>RiskyUser</td>
+<td>u1</td>
+<td>alex@example.test</td>
+<td>High</td>
+<td>high</td>
+<td>atRisk</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-RiskyServicePrincipals"><h2>RiskyServicePrincipals</h2>
+<p>Skipped &middot; Graph returned 403 Forbidden for workload identity risk.</p>
+</section>
+<section id="check-Devices"><h2>Devices</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Devices</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Unknown compliance</td>
+<td></td>
+<td>0</td>
+<td></td>
+</tr>
+<tr>
+<td>StaleDevice</td>
+<td>device1</td>
+<td>Research laptop</td>
+<td>Low</td>
+<td>2026-01-01T00:00:00.0000000+00:00</td>
+<td>No recorded device sign-in in the last 90 days.</td>
+</tr>
+<tr>
+<td>NonCompliantDevice</td>
+<td>device1</td>
+<td>Research laptop</td>
+<td>Medium</td>
+<td>Windows</td>
+<td>Entra device compliance is false.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-LicenseSummary"><h2>LicenseSummary</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Subscribed SKUs</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>LicenseSku</td>
+<td>sku</td>
+<td>EXAMPLE</td>
+<td></td>
+<td>-1</td>
+<td>Enabled seats 50, consumed seats 51, status Enabled.</td>
+</tr>
+<tr>
+<td>LicenseOverallocated</td>
+<td>sku</td>
+<td>EXAMPLE</td>
+<td>Low</td>
+<td>1</td>
+<td>Consumed seats exceed enabled seats.</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-ExternalCollaboration"><h2>ExternalCollaboration</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Guest user role ID</td>
+<td></td>
+<td>a0b1b346-7cdb-41b6-89f0-59a4b99cafd7</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Who can invite guests</td>
+<td></td>
+<td>everyone</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Email-verified users can join</td>
+<td></td>
+<td>False</td>
+<td></td>
+</tr>
+<tr>
+<td>AnyoneCanInvite</td>
+<td>tenant</td>
+<td>Guest invitation policy</td>
+<td>Medium</td>
+<td>everyone</td>
+<td>Members and guests can invite external users.</td>
+</tr>
+<tr>
+<td>GuestMemberAccess</td>
+<td>tenant</td>
+<td>Guest directory permissions</td>
+<td>Medium</td>
+<td></td>
+<td>Guests have the same default directory access as members.</td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Uses service cross-tenant default</td>
+<td></td>
+<td>True</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Trust external MFA</td>
+<td></td>
+<td>False</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Trust compliant devices</td>
+<td></td>
+<td>False</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Trust hybrid joined devices</td>
+<td></td>
+<td>False</td>
+<td></td>
+</tr>
+<tr>
+<td>CrossTenantAccessDefault</td>
+<td>B2bCollaborationInbound</td>
+<td>B2bCollaborationInbound</td>
+<td></td>
+<td></td>
+<td>Users and groups allowed [AllUsers]. Applications allowed [AllApplications].</td>
+</tr>
+<tr>
+<td>CrossTenantAccessDefault</td>
+<td>B2bCollaborationOutbound</td>
+<td>B2bCollaborationOutbound</td>
+<td></td>
+<td></td>
+<td>Users and groups allowed [AllUsers]. Applications allowed [AllApplications].</td>
+</tr>
+<tr>
+<td>CrossTenantAccessDefault</td>
+<td>B2bDirectConnectInbound</td>
+<td>B2bDirectConnectInbound</td>
+<td></td>
+<td></td>
+<td>Users and groups blocked [AllUsers]. Applications blocked [AllApplications].</td>
+</tr>
+<tr>
+<td>CrossTenantAccessDefault</td>
+<td>B2bDirectConnectOutbound</td>
+<td>B2bDirectConnectOutbound</td>
+<td></td>
+<td></td>
+<td>Users and groups blocked [AllUsers]. Applications blocked [AllApplications].</td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="check-AdminRoleAssignments"><h2>AdminRoleAssignments</h2>
+<div class="table-wrap"><table><thead><tr>
+<th scope="col">Code</th>
+<th scope="col">ObjectId</th>
+<th scope="col">Name</th>
+<th scope="col">Severity</th>
+<th scope="col">Value</th>
+<th scope="col">Detail</th>
+</tr></thead><tbody>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Permanent active assignments</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Time-limited active assignments</td>
+<td></td>
+<td>1</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Eligible assignments</td>
+<td></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td></td>
+<td>Active Global Administrator principals</td>
+<td></td>
+<td>2</td>
+<td></td>
+</tr>
+<tr>
+<td>PermanentActiveRole</td>
+<td>active-1</td>
+<td>Global Administrator</td>
+<td></td>
+<td>u1</td>
+<td>/</td>
+</tr>
+<tr>
+<td>TimeLimitedActiveRole</td>
+<td>active-2</td>
+<td>Global Administrator</td>
+<td></td>
+<td>u2</td>
+<td>/</td>
+</tr>
+<tr>
+<td>EligibleRole</td>
+<td>eligibility1</td>
+<td>Global Administrator</td>
+<td></td>
+<td>u1</td>
+<td>/</td>
+</tr>
+<tr>
+<td>EligibleRole</td>
+<td>eligibility2</td>
+<td>Global Administrator</td>
+<td></td>
+<td>u2</td>
+<td>/</td>
+</tr>
+</tbody></table></div>
+</section>
+</main></body></html>
