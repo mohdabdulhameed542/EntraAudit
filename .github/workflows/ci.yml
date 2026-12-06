@@ -32,7 +32,7 @@ jobs:
           Install-PSResource -Name Pester -Version '[5.7.1,)' -Scope CurrentUser -TrustRepository
           Install-PSResource -Name PSScriptAnalyzer -Scope CurrentUser -TrustRepository
           foreach ($requirement in $manifest.RequiredModules) {
-              Install-PSResource -Name $requirement.ModuleName -Version "[$($requirement.ModuleVersion),)" -Scope CurrentUser -TrustRepository
+              Install-Module -Name $requirement.ModuleName -RequiredVersion 2.41.0 -Scope CurrentUser -Repository PSGallery -Force
           }
       - name: Run checks
         run: ./build/Invoke-Checks.ps1

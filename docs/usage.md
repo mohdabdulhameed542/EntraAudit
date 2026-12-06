@@ -2,9 +2,7 @@
 
 ## Install and connect
 
-From the repository root, install the Graph dependencies and import EntraAudit as shown in the [Quickstart](../README.md#quickstart). The install loop uses a minimum-inclusive range for each module. [Install-PSResource version syntax](https://learn.microsoft.com/powershell/module/microsoft.powershell.psresourceget/install-psresource#-version)
-
-If `Install-PSResource` is unavailable, install it with `Install-Module Microsoft.PowerShell.PSResourceGet -Scope CurrentUser`.
+From the repository root, install the pinned Graph dependencies and import EntraAudit as shown in the [Quickstart](../README.md#quickstart).
 
 For delegated access, use your tenant ID or domain with `Connect-EntraAudit`. Pass the same `-Check` list to the connection and audit commands to request only the scopes for those checks.
 

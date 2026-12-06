@@ -99,20 +99,41 @@ Describe 'Tenant checks with mocked Graph' {
         (Get-EAConditionalAccess).Rows.Code | Should -Contain 'NoBroadLegacyBlock'
     }
 
-    It 'treats a legacy block with one break-glass exclusion as broad and records the exclusion' {
+    It 'does not count a legacy block with an application filter as broad' {
+        Mock Get-MgIdentityConditionalAccessPolicy -ModuleName EntraAudit {
+            [pscustomobject]@{
+                Id = 'filtered'; State = 'enabled'; GrantControls = @{ BuiltInControls = @('block') }
+                Conditions = @{
+                    ClientAppTypes = 'exchangeActiveSync', 'other'
+                    Users = @{ IncludeUsers = @('All') }
+                    Applications = @{
+                        IncludeApplications = @('All')
+                        ApplicationFilter = @{ Mode = 'exclude'; Rule = 'CustomSecurityAttribute.Audit_Policy -eq "LegacyAllowed"' }
+                    }
+                }
+            }
+        }
+        $result = Get-EAConditionalAccess
+        $result.Status | Should -Be 'Completed' -Because $result.Reason
+        $result.Rows.Code | Should -Contain 'NoBroadLegacyBlock'
+    }
+
+    It 'treats a legacy block with small user and group exclusions as broad and records their IDs' {
         Mock Get-MgIdentityConditionalAccessPolicy -ModuleName EntraAudit {
             [pscustomobject]@{
                 Id = 'break-glass'; State = 'enabled'; GrantControls = @{ BuiltInControls = @('block') }
                 Conditions = @{
                     ClientAppTypes = 'exchangeActiveSync', 'other'
-                    Users = @{ IncludeUsers = @('All'); ExcludeUsers = @('00000000-0000-0000-0000-000000000000') }
+                    Users = @{ IncludeUsers = @('All'); ExcludeUsers = @('00000000-0000-0000-0000-000000000000'); ExcludeGroups = @('group1', 'group2') }
                     Applications = @{ IncludeApplications = @('All') }
                 }
             }
         }
         $result = Get-EAConditionalAccess
         $result.Rows.Code | Should -Not -Contain 'NoBroadLegacyBlock'
-        ($result.Rows | Where-Object Code -EQ 'LegacyBlockExclusions').Detail | Should -Be 'Broad legacy block excludes 1 users and 0 groups.'
+        $row = $result.Rows | Where-Object Code -EQ 'LegacyBlockExclusions'
+        $row.Value | Should -Be '3'
+        $row.Detail | Should -Be 'Excluded user IDs: 00000000-0000-0000-0000-000000000000; excluded group IDs: group1, group2.'
     }
 
     It 'does not count a legacy block that excludes more than five users and groups as broad' {
@@ -178,6 +199,25 @@ Describe 'Tenant checks with mocked Graph' {
         ($rows | Where-Object ObjectId -EQ 'none-admin').Severity | Should -Be 'Critical'
         $rows.ObjectId | Should -Not -Contain 'sms-label'
         $rows.ObjectId | Should -Not -Contain 'guest'
+    }
+
+    It 'skips MFA registrations without a member user type' {
+        Mock Get-MgReportAuthenticationMethodUserRegistrationDetail -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'missing-type'; IsMfaRegistered = $false }
+            [pscustomobject]@{ Id = 'guest-type'; UserType = 'guest'; IsMfaRegistered = $false }
+        }
+        $result = Get-EAWeakMfaMethods
+        $result.Status | Should -Be 'Completed' -Because $result.Reason
+        $result.Rows.Count | Should -Be 0
+    }
+
+    It 'evaluates MFA registrations whose member user type differs in case' {
+        Mock Get-MgReportAuthenticationMethodUserRegistrationDetail -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'upper-case'; UserType = 'Member'; IsAdmin = $false; IsMfaRegistered = $false; MethodsRegistered = @() }
+        }
+        $result = Get-EAWeakMfaMethods
+        $result.Status | Should -Be 'Completed' -Because $result.Reason
+        $result.Rows.ObjectId | Should -Contain 'upper-case'
     }
 
     It 'skips on Graph 403 and a licensing error while other checks complete' {

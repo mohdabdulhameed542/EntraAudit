@@ -7,7 +7,7 @@ EntraAudit is a read-only PowerShell module for reviewing Microsoft Entra ID. Us
 ```powershell
 $manifest = Import-PowerShellDataFile ./src/EntraAudit/EntraAudit.psd1
 foreach ($requirement in $manifest.RequiredModules) {
-    Install-PSResource -Name $requirement.ModuleName -Version "[$($requirement.ModuleVersion),)" -Scope CurrentUser -TrustRepository
+    Install-Module -Name $requirement.ModuleName -RequiredVersion 2.41.0 -Scope CurrentUser -Repository PSGallery -Force
 }
 Import-Module ./src/EntraAudit/EntraAudit.psd1
 Connect-EntraAudit -TenantId 'contoso.com'
@@ -19,7 +19,7 @@ Run these commands from the repository root with your tenant ID or domain. Each 
 ## Requirements and permissions
 
 - PowerShell 7.4 or later.
-- Version 2.41.0 or later of each Microsoft.Graph module in the manifest, all at the same version.
+- All Microsoft.Graph modules in the manifest must share the same version. Quickstart and CI pin them to 2.41.0, the manifest minimum, using [`Install-Module -RequiredVersion`](https://learn.microsoft.com/powershell/module/powershellget/install-module?view=powershellget-2.x#-requiredversion).
 - A Microsoft Entra work or school tenant. Delegated runs need Graph consent and a supported Entra role. App-only runs need administrator consent for the applicable Graph application permissions. [See the permission and role matrix.](docs/permissions.md)
 
 ## Output
@@ -44,7 +44,8 @@ Each check uses typed Microsoft Graph v1.0 read cmdlets and can run on its own a
 ## Limitations
 
 - CI runs with mocked Graph responses only. It never signs in or runs an audit against a live tenant.
-- Stale identity checks use the last recorded successful sign-in, or creation time when a sign-in timestamp is unavailable. Sign-in and PIM findings are bounded by Graph's available records and retention. Legacy client categories and MFA registration indicate what Graph observed. They cannot establish the exact authentication protocol or MFA method used for every sign-in. The v1.0 sign-in list returns [interactive and successful federated sign-ins](https://learn.microsoft.com/graph/api/signin-list?view=graph-rest-1.0), so the legacy sign-in check does not see non-interactive legacy sign-ins. The [MFA registration list](https://learn.microsoft.com/graph/api/authenticationmethodsroot-list-userregistrationdetails?view=graph-rest-1.0) omits disabled users, and the weak MFA check reads member accounts only.
+- Stale identity checks use the last recorded successful sign-in, or creation time when a sign-in timestamp is unavailable. Sign-in and PIM findings are bounded by Graph's available records and retention. Legacy client categories and MFA registration indicate what Graph observed. They cannot establish the exact authentication protocol or MFA method used for every sign-in. The v1.0 sign-in list returns [interactive and successful federated sign-ins](https://learn.microsoft.com/graph/api/signin-list?view=graph-rest-1.0), so the legacy sign-in check does not see non-interactive legacy sign-ins.
+- The [MFA registration list](https://learn.microsoft.com/graph/api/authenticationmethodsroot-list-userregistrationdetails?view=graph-rest-1.0) omits disabled users. After retrieving the registrations, `WeakMfaMethods` evaluates only rows with `UserType` set to `member`.
 - Privileged app permissions checks application grants for a curated set of Microsoft Graph permissions. Delegated grants and permissions for other APIs are outside that check's scope.
 - Group ownership is based on owners Graph returns. Some synchronized or Exchange-managed group types have no owner data in Graph v1.0, and service principal owners may be omitted. Dynamic distribution groups are outside the group inventory.
-- Conditional Access checks for a broadly scoped block for each legacy client category. A legacy block that excludes up to five users and groups, such as emergency access accounts, still counts as broad, and the exclusions are listed. Review granular policy combinations and security defaults separately. Global Administrator counts cover distinct tenant-wide active principals from role schedules, counting each role-assignable group as one principal.
+- Conditional Access checks for a broadly scoped block for each legacy client category. A policy with an [application filter](https://learn.microsoft.com/graph/api/resources/conditionalaccessapplications?view=graph-rest-1.0) does not count as broad. An otherwise broad block can exclude up to five users and groups in total; `LegacyBlockExclusions` lists their IDs. Review granular policy combinations and security defaults separately. Global Administrator counts cover distinct tenant-wide active principals from role schedules, counting each role-assignable group as one principal.

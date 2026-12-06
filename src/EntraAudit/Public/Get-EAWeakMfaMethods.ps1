@@ -10,7 +10,7 @@ function Get-EAWeakMfaMethods {
         $otherMfa = 'microsoftAuthenticatorPush', 'softwareOneTimePasscode', 'hardwareOneTimePasscode', 'fido2',
             'windowsHelloForBusiness', 'passKeyDeviceBound', 'x509Certificate', 'microsoftAuthenticatorPasswordless'
         foreach ($registration in $registrations) {
-            if ($registration.UserType -and $registration.UserType -ne 'member') {
+            if ($registration.UserType -ne 'member') {
                 continue
             }
             if ($registration.IsMfaRegistered -eq $false) {

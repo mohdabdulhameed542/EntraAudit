@@ -68,7 +68,7 @@ function Initialize-EAGraphMock {
     Mock Get-MgAuditLogDirectoryAudit -ModuleName EntraAudit
     Mock Get-MgAuditLogSignIn -ModuleName EntraAudit
     Mock Get-MgReportAuthenticationMethodUserRegistrationDetail -ModuleName EntraAudit {
-        [pscustomobject]@{ Id = 'registered'; IsMfaRegistered = $true; MethodsRegistered = @('fido2') }
+        [pscustomobject]@{ Id = 'registered'; UserType = 'member'; IsMfaRegistered = $true; MethodsRegistered = @('fido2') }
     }
 }
 
@@ -115,8 +115,8 @@ function Initialize-EAExampleGraphMock {
         [pscustomobject]@{ Id = 'legacy-failed'; UserPrincipalName = 'alex@example.test'; ClientAppUsed = 'POP3'; Status = @{ ErrorCode = 50126 } }
     }
     Mock Get-MgReportAuthenticationMethodUserRegistrationDetail -ModuleName EntraAudit {
-        [pscustomobject]@{ Id = 'u1'; UserPrincipalName = 'alex@example.test'; IsMfaRegistered = $true; MethodsRegistered = @('mobilePhone') }
-        [pscustomobject]@{ Id = 'u2'; UserPrincipalName = 'active@example.test'; IsMfaRegistered = $false }
+        [pscustomobject]@{ Id = 'u1'; UserType = 'member'; UserPrincipalName = 'alex@example.test'; IsMfaRegistered = $true; MethodsRegistered = @('mobilePhone') }
+        [pscustomobject]@{ Id = 'u2'; UserType = 'member'; UserPrincipalName = 'active@example.test'; IsMfaRegistered = $false }
     }
     Mock Get-MgGroup -ModuleName EntraAudit {
         [pscustomobject]@{ Id = 'group1'; DisplayName = '<Lab admins>'; IsAssignableToRole = $true }

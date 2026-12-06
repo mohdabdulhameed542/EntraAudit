@@ -20,22 +20,24 @@ The `AppCredentialExpiry` check reports credentials that expire inside a review 
 
 The tests must pass offline through `./build/Invoke-Checks.ps1`.
 
-## Test role eligibility at activation boundaries
+## Test the lookback and expiration boundaries for unused PIM eligibility
 
 Labels: `good first issue`, `tests`
 
-Add Pester cases for `UnusedPimRoles` at these three instants, each with a mocked eligibility schedule and a fixed UTC `-AsOf`:
+The `UnusedPimRoles` cases use a fixed UTC `-AsOf`, a 30-day lookback and no successful activations in the mocked audit log. Each row varies one schedule timestamp; the other stays outside the boundary under test. `Reported` means the check emits an `UnusedPimEligibility` row for the schedule.
 
-| Instant | What to assert |
-| --- | --- |
-| Eligibility starts exactly at `-AsOf` | Whether the role is reported |
-| Eligibility ends exactly at `-AsOf` | Whether the role is reported |
-| One second either side of each | The result flips as the check's code intends |
-
-If a case shows behavior that looks wrong, open a separate issue and keep the test describing the current behavior.
+| Schedule timestamp | Boundary | One second before | Exactly at | One second after |
+| --- | --- | --- | --- | --- |
+| Start, with no end date | `-AsOf` minus 30 days | Reported | Reported | Not reported |
+| Start, with no end date | `-AsOf` | Not reported | Not reported | Not reported |
+| End, with a start 31 days before `-AsOf` | `-AsOf` | Not reported | Not reported | Reported |
 
 ## Add a print checklist for the sample report
 
 Labels: `good first issue`, `documentation`
 
-Print [sample/report-example.html](sample/report-example.html) from a desktop browser and write `docs/print-checklist.md` from what you see. Which tables wrap awkwardly? Do section headings stay with their first row? Is the severity text still readable in grayscale? Phrase each item so it can be answered yes or no, record any problem you hit while printing, and link the checklist from the README.
+The deliverable is a README-linked `docs/print-checklist.md` based on printing the [sample report](sample/report-example.html) from a desktop browser. The checklist covers these questions:
+
+- Do tables fit the page without awkward wrapping?
+- Do section headings stay with the first row of their tables?
+- Is severity text readable in grayscale?

@@ -38,17 +38,22 @@ function Get-EAConditionalAccess {
 
             $excludedUsers = @($users.ExcludeUsers | Where-Object { $_ })
             $excludedGroups = @($users.ExcludeGroups | Where-Object { $_ })
+            $exclusionCount = $excludedUsers.Count + $excludedGroups.Count
             if ('All' -in $users.IncludeUsers -and 'All' -in $apps.IncludeApplications -and
-                ($excludedUsers.Count + $excludedGroups.Count) -le $broadExclusionLimit -and !$users.ExcludeRoles -and
+                $exclusionCount -le $broadExclusionLimit -and !$users.ExcludeRoles -and
                 !$users.ExcludeGuestsOrExternalUsers.GuestOrExternalUserTypes -and !$apps.ExcludeApplications -and
+                !$apps.ApplicationFilter -and
                 (!$conditions.Locations.IncludeLocations -or 'All' -in $conditions.Locations.IncludeLocations) -and
                 (!$conditions.Platforms.IncludePlatforms -or 'all' -in $conditions.Platforms.IncludePlatforms) -and
                 !$conditions.Locations.ExcludeLocations -and !$conditions.Platforms.ExcludePlatforms -and
                 !$conditions.Devices.DeviceFilter.Rule -and !$conditions.UserRiskLevels -and
                 !$conditions.SignInRiskLevels -and !$conditions.AuthenticationFlows.TransferMethods -and
                 !$conditions.InsiderRiskLevels) {
-                if ($excludedUsers.Count + $excludedGroups.Count) {
-                    Get-EARow -Code LegacyBlockExclusions -ObjectId $policy.Id -Name $policy.DisplayName -Value ($excludedUsers.Count + $excludedGroups.Count) -Detail "Broad legacy block excludes $($excludedUsers.Count) users and $($excludedGroups.Count) groups."
+                if ($exclusionCount) {
+                    $userIds = if ($excludedUsers.Count) { $excludedUsers -join ', ' } else { 'none' }
+                    $groupIds = if ($excludedGroups.Count) { $excludedGroups -join ', ' } else { 'none' }
+                    $detail = "Excluded user IDs: $userIds; excluded group IDs: $groupIds."
+                    Get-EARow -Code LegacyBlockExclusions -ObjectId $policy.Id -Name $policy.DisplayName -Value $exclusionCount -Detail $detail
                 }
                 $blocksActiveSync = $blocksActiveSync -or $activeSync
                 $blocksOtherLegacy = $blocksOtherLegacy -or $otherLegacy
