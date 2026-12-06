@@ -47,7 +47,7 @@ For workload identity federation, use the runner's federated identity to establi
 
 ## Run offline checks
 
-Install the build dependencies once, then run the checks from the repository root. The tests use mocked Graph responses and require no tenant connection.
+Install the build dependencies once, then run the checks from the repository root. The tests use mocked Graph responses and require no tenant connection. The Graph modules the tests import come from the dependency step in the [Quickstart](../README.md#quickstart).
 
 ```powershell
 Install-PSResource -Name Pester -Version '[5.7.1,)' -Scope CurrentUser -TrustRepository

@@ -29,8 +29,8 @@ jobs:
       - name: Install dependencies
         run: |
           $manifest = Import-PowerShellDataFile ./src/EntraAudit/EntraAudit.psd1
-          Install-PSResource -Name Pester -Version '[5.7.1,)' -Scope CurrentUser -TrustRepository
-          Install-PSResource -Name PSScriptAnalyzer -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Pester -Version '5.7.1' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name PSScriptAnalyzer -Version '1.24.0' -Scope CurrentUser -TrustRepository
           foreach ($requirement in $manifest.RequiredModules) {
               Install-Module -Name $requirement.ModuleName -RequiredVersion 2.41.0 -Scope CurrentUser -Repository PSGallery -Force
           }

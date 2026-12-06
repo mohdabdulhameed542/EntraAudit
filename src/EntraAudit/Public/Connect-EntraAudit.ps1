@@ -27,6 +27,13 @@ function Connect-EntraAudit {
         [string]$CertificateThumbprint
     )
 
+    $graphModules = @(Get-Module -Name 'Microsoft.Graph.*')
+    $graphVersions = @($graphModules | ForEach-Object { $_.Version.ToString() } | Sort-Object -Unique)
+    if ($graphVersions.Count -gt 1) {
+        $loadedModules = ($graphModules | Sort-Object -Property Name, Version | ForEach-Object { '{0} {1}' -f $_.Name, $_.Version }) -join ', '
+        throw "Multiple Microsoft.Graph module versions are loaded: $loadedModules. Start a new PowerShell session and import a single Microsoft.Graph release (2.41.0 is the tested version) before running Connect-EntraAudit."
+    }
+
     if ($PSCmdlet.ParameterSetName -eq 'Certificate') {
         Connect-MgGraph -TenantId $TenantId -ClientId $ClientId -CertificateThumbprint $CertificateThumbprint -ContextScope Process -NoWelcome -ErrorAction Stop
     } else {

@@ -3,6 +3,19 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'GraphFixtures.ps1')
 }
 
+Describe 'Connect-EntraAudit module version check' {
+    It 'throws when more than one Microsoft.Graph version is loaded' {
+        Mock Get-Module -ModuleName EntraAudit -ParameterFilter { $Name -like 'Microsoft.Graph.*' } {
+            [pscustomobject]@{ Name = 'Microsoft.Graph.Authentication'; Version = [version]'2.41.0' }
+            [pscustomobject]@{ Name = 'Microsoft.Graph.Users'; Version = [version]'2.42.0' }
+        }
+        Mock Connect-MgGraph -ModuleName EntraAudit
+        Mock Get-MgContext -ModuleName EntraAudit { [pscustomobject]@{ TenantId = 'example-tenant' } }
+        { Connect-EntraAudit -TenantId 'example-tenant' } | Should -Throw -ExpectedMessage '*Microsoft.Graph*'
+        Should -Invoke Connect-MgGraph -ModuleName EntraAudit -Times 0 -Exactly
+    }
+}
+
 Describe 'Tenant checks with mocked Graph' {
     BeforeEach {
         Initialize-EAGraphMock
