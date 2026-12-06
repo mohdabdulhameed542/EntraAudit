@@ -32,9 +32,9 @@ The table lists the least-privileged **read** permissions for the v1.0 operation
 | `Get-MgAuditLogSignIn` | `AuditLog.Read.All` | `AuditLog.Read.All` | Global Reader or Reports Reader | [List sign-in logs](https://learn.microsoft.com/graph/api/signin-list?view=graph-rest-1.0) |
 | `Get-MgReportAuthenticationMethodUserRegistrationDetail` | `AuditLog.Read.All` | `AuditLog.Read.All` | Global Reader or Reports Reader | [List authentication registration details](https://learn.microsoft.com/graph/api/authenticationmethodsroot-list-userregistrationdetails?view=graph-rest-1.0) |
 
-## SDK verification
+## SDK permission metadata
 
-The permissions were checked against the `Permissions` property of `Find-MgGraphCommand` in Microsoft.Graph.Authentication 2.41.0. This lookup reads SDK metadata locally and needs no tenant connection.
+The `Permissions` property of `Find-MgGraphCommand` lists the SDK permission metadata for a command. This lookup needs no tenant connection.
 
 ```powershell
 Find-MgGraphCommand -Command Get-MgUser -ApiVersion v1.0 |

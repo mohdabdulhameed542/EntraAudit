@@ -12,8 +12,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+          - os: ubuntu-latest
+          - os: ubuntu-latest
+            container: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     defaults:
       run:
         shell: pwsh
@@ -27,7 +32,7 @@ jobs:
           Install-PSResource -Name Pester -Version '[5.7.1,)' -Scope CurrentUser -TrustRepository
           Install-PSResource -Name PSScriptAnalyzer -Scope CurrentUser -TrustRepository
           foreach ($requirement in $manifest.RequiredModules) {
-              Install-PSResource -Name $requirement.ModuleName -Version $requirement.ModuleVersion -Scope CurrentUser -TrustRepository
+              Install-PSResource -Name $requirement.ModuleName -Version "[$($requirement.ModuleVersion),)" -Scope CurrentUser -TrustRepository
           }
       - name: Run checks
         run: ./build/Invoke-Checks.ps1

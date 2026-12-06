@@ -1,56 +1,34 @@
 # EntraAudit
 
-EntraAudit is a read-only PowerShell module for reviewing Microsoft Entra ID. Run it to find stale accounts and guests, review privileged access and sign-in controls, and produce a local record you can compare with a later audit. It writes a self-contained HTML report, a CSV for each selected check, and a JSON summary. [View the report generated from sample data.](sample/report-example.html)
+EntraAudit is a read-only PowerShell module for reviewing Microsoft Entra ID. Use it to find stale accounts and guests, review privileged access and sign-in controls, and compare findings across audits. [View the sample report.](sample/report-example.html)
 
 ## Quickstart
-
-Install the Microsoft Graph modules listed in the manifest from PowerShell 7, then import EntraAudit from the repository root. If your version of PowerShell lacks `Install-PSResource`, first run `Install-Module Microsoft.PowerShell.PSResourceGet -Scope CurrentUser`.
 
 ```powershell
 $manifest = Import-PowerShellDataFile ./src/EntraAudit/EntraAudit.psd1
 foreach ($requirement in $manifest.RequiredModules) {
-    Install-PSResource -Name $requirement.ModuleName -Version $requirement.ModuleVersion -Scope CurrentUser -TrustRepository
+    Install-PSResource -Name $requirement.ModuleName -Version "[$($requirement.ModuleVersion),)" -Scope CurrentUser -TrustRepository
 }
-
 Import-Module ./src/EntraAudit/EntraAudit.psd1
-Connect-EntraAudit -TenantId '<tenant-id-or-domain>'
-$audit = Invoke-EntraAudit
-$audit.ReportPath
-```
-
-For a shorter audit, request scopes for the same checks you plan to run. Supply a previous EntraAudit 2.x `summary.json` from the same tenant to generate `delta.json` and include the comparison in the report. Each run uses a new output directory by default. When you pass `-OutputPath`, choose a new or empty directory.
-
-```powershell
-Connect-EntraAudit -TenantId '<tenant-id-or-domain>' -Check Groups,Devices
-Invoke-EntraAudit -Check Groups,Devices -OutputPath ./output/this-week `
-    -PreviousSummaryPath ./output/last-week/summary.json
-
-Get-EADevices -InactiveDays 120
-Get-Command -Module EntraAudit -Name 'Get-EA*'
-```
-
-For unattended runs, grant the read-only **application** permissions to the app registration and install a certificate with an accessible private key in the certificate store used by the runner.
-
-```powershell
-Connect-EntraAudit -TenantId '<tenant-id>' -ClientId '<app-id>' -CertificateThumbprint '<40-hex-character-thumbprint>'
+Connect-EntraAudit -TenantId 'contoso.com'
 Invoke-EntraAudit
 ```
 
-Use a certificate or workload identity federation for automation. Client secrets were removed because shared passwords can be copied and replayed. For federation, authenticate to Microsoft Graph in the same PowerShell process through your runner's federated identity and then call `Invoke-EntraAudit` with that existing Graph context.
-
-To run the offline checks, install the build dependencies once and then run the build with no Graph sign-in.
-
-```powershell
-Install-PSResource -Name Pester -Version '[5.7.1,)' -Scope CurrentUser -TrustRepository
-Install-PSResource -Name PSScriptAnalyzer -Scope CurrentUser -TrustRepository
-./build/Invoke-Checks.ps1
-```
+Run these commands from the repository root with your tenant ID or domain. Each run writes reports to a new directory under `./output/`. [See the usage guide for selected checks, repeat audits, and app authentication.](docs/usage.md)
 
 ## Requirements and permissions
 
-- PowerShell 7.2 or later. Use a consistent Microsoft Graph SDK version across the modules in the manifest, with 2.41.0 as the minimum.
+- PowerShell 7.4 or later.
+- Version 2.41.0 or later of each Microsoft.Graph module in the manifest, all at the same version.
 - A Microsoft Entra work or school tenant. Delegated runs need Graph consent and a supported Entra role. App-only runs need administrator consent for the applicable Graph application permissions. [See the permission and role matrix.](docs/permissions.md)
-- Store audit outputs where access is limited to the intended readers. Reports can include account names, directory IDs, and policy settings.
+
+## Output
+
+Each run writes `report.html`, a CSV for each selected check, and `summary.json`. A run with `-PreviousSummaryPath` also writes `delta.json`.
+
+CSV export prefixes text with a single quote when it starts with `=`, `+`, `-`, `@`, a tab, a carriage return, a line feed, or whitespace followed by one of the four formula characters.
+
+Store audit outputs where access is limited to the intended readers. Reports can include account names, directory IDs, and policy settings.
 
 ## Design
 

@@ -110,6 +110,15 @@ td { border-top: 1px solid #d8e2e9; }
     $html -join [Environment]::NewLine
 }
 
+function ConvertTo-EASafeCsvValue {
+    param($Value)
+
+    if ($Value -is [string] -and $Value -match '^(?:\s*[=+\-@]|[\t\r\n])') {
+        return "'$Value"
+    }
+    return ,$Value
+}
+
 function Export-EACheckCsv {
     param($Result, [string]$Path)
 
@@ -121,11 +130,7 @@ function Export-EACheckCsv {
     $safeRows = foreach ($row in $rows) {
         $safe = [ordered]@{}
         foreach ($property in $row.PSObject.Properties) {
-            $value = [string]$property.Value
-            if ($value -match '^(?:\s*[=+\-@]|[\t\r\n])') {
-                $value = "'" + $value
-            }
-            $safe[$property.Name] = $value
+            $safe[$property.Name] = ConvertTo-EASafeCsvValue -Value $property.Value
         }
         [pscustomobject]$safe
     }

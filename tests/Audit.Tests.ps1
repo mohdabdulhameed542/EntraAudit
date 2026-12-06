@@ -73,11 +73,96 @@ Describe 'Audit connection and report' {
         $delta = Get-Content -Raw (Join-Path $run.OutputPath 'delta.json') | ConvertFrom-Json
         $delta.ComparedChecks | Should -Be @('RiskyUsers')
         $delta.ComparableScoreChange | Should -Be -5
+        $delta.FindingCounts.Added | Should -Be 1
+        $delta.FindingCounts.Resolved | Should -Be 1
+        $delta.FindingCounts.Unchanged | Should -Be 0
+        $delta.FindingCounts.SeverityChanged | Should -Be 1
         $delta.Changes.Count | Should -Be 3
         ($delta.Changes | Where-Object ObjectId -EQ 'added').Change | Should -Be 'Added'
         ($delta.Changes | Where-Object ObjectId -EQ 'removed').Change | Should -Be 'Resolved'
         ($delta.Changes | Where-Object ObjectId -EQ 'changed').Change | Should -Be 'Severity changed'
         Get-Content -Raw -LiteralPath $run.ReportPath | Should -Match 'Changes since previous audit'
+    }
+
+    It 'keeps identical findings unchanged when a tenant setting has no object ID' {
+        $previousPath = Join-Path $TestDrive 'tenant-summary.json'
+        $delta = InModuleScope EntraAudit -Parameters @{ PreviousPath = $previousPath } {
+            param($PreviousPath)
+
+            $result = [pscustomobject]@{
+                Name = 'ExternalCollaboration'
+                Status = 'Completed'
+                Rows = @(
+                    [pscustomobject]@{ Code = 'AnyoneCanInvite'; Name = 'Guest invitation policy'; Severity = 'Medium' }
+                    Get-EARow -Code GuestMemberAccess -ObjectId 'tenant' -Name 'Guest directory permissions' -Severity Medium
+                )
+            }
+            $current = ConvertTo-EASummary -TenantId 'example-tenant' -StartedAt ([datetimeoffset]'2026-12-06') -Results @($result)
+            $current | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $PreviousPath
+            Compare-EASummary -Previous (Read-EASummary -Path $PreviousPath) -Current $current
+        }
+
+        $delta.FindingCounts.Added | Should -Be 0
+        $delta.FindingCounts.Resolved | Should -Be 0
+        $delta.FindingCounts.Unchanged | Should -Be 2
+        $delta.FindingCounts.SeverityChanged | Should -Be 0
+        $delta.ComparableScoreChange | Should -Be 0
+        $delta.Changes.Count | Should -Be 0
+    }
+
+    It 'counts duplicate findings once per occurrence even when their order changes' {
+        Mock Get-MgRiskyUser -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'duplicate'; RiskState = 'atRisk'; RiskLevel = 'medium' }
+            [pscustomobject]@{ Id = 'duplicate'; RiskState = 'atRisk'; RiskLevel = 'high' }
+        }
+        $previous = Invoke-EntraAudit -Check RiskyUsers -OutputPath (Join-Path $TestDrive 'duplicate-before')
+        Mock Get-MgRiskyUser -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'duplicate'; RiskState = 'atRisk'; RiskLevel = 'high' }
+            [pscustomobject]@{ Id = 'duplicate'; RiskState = 'atRisk'; RiskLevel = 'high' }
+            [pscustomobject]@{ Id = 'duplicate'; RiskState = 'atRisk'; RiskLevel = 'medium' }
+        }
+        $run = Invoke-EntraAudit -Check RiskyUsers -PreviousSummaryPath $previous.SummaryPath -OutputPath (Join-Path $TestDrive 'duplicate-after')
+
+        $run.Delta.FindingCounts.Added | Should -Be 1
+        $run.Delta.FindingCounts.Resolved | Should -Be 0
+        $run.Delta.FindingCounts.Unchanged | Should -Be 2
+        $run.Delta.FindingCounts.SeverityChanged | Should -Be 0
+        $run.Delta.Changes.Count | Should -Be 1
+        $run.Delta.Changes[0].CurrentSeverity | Should -Be 'High'
+        $run.Delta.ComparableScoreChange | Should -Be -10
+        $run.Delta.ComparableScoreChange | Should -Be ($run.Summary.Score - $previous.Summary.Score)
+    }
+
+    It 'adds a finding when the previous completed check had no findings' {
+        Mock Get-MgRiskyUser -ModuleName EntraAudit
+        $previous = Invoke-EntraAudit -Check RiskyUsers -OutputPath (Join-Path $TestDrive 'empty-before')
+        Mock Get-MgRiskyUser -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'added'; RiskState = 'atRisk'; RiskLevel = 'medium' }
+        }
+        $run = Invoke-EntraAudit -Check RiskyUsers -PreviousSummaryPath $previous.SummaryPath -OutputPath (Join-Path $TestDrive 'empty-after')
+
+        $previous.Summary.Score | Should -Be 100
+        $run.Delta.FindingCounts.Added | Should -Be 1
+        $run.Delta.FindingCounts.Unchanged | Should -Be 0
+        $run.Delta.Changes[0].ObjectId | Should -Be 'added'
+        $run.Delta.ComparableScoreChange | Should -Be -5
+    }
+
+    It 'has no comparison when the previous run contains no checks' {
+        $previousPath = Join-Path $TestDrive 'empty-summary.json'
+        [pscustomobject]@{ SchemaVersion = 1; TenantId = 'example-tenant'; Checks = @() } |
+            ConvertTo-Json | Set-Content -LiteralPath $previousPath
+        Mock Get-MgRiskyUser -ModuleName EntraAudit {
+            [pscustomobject]@{ Id = 'present'; RiskState = 'atRisk'; RiskLevel = 'medium' }
+        }
+        $run = Invoke-EntraAudit -Check RiskyUsers -PreviousSummaryPath $previousPath -OutputPath (Join-Path $TestDrive 'no-comparison')
+
+        $run.Delta.ComparedChecks.Count | Should -Be 0
+        $run.Delta.FindingCounts.Added | Should -Be 0
+        $run.Delta.FindingCounts.Resolved | Should -Be 0
+        $run.Delta.FindingCounts.Unchanged | Should -Be 0
+        $run.Delta.Changes.Count | Should -Be 0
+        $run.Delta.ComparableScoreChange | Should -BeNullOrEmpty
     }
 
     It 'rejects a previous summary for a different tenant and preserves existing reports' {

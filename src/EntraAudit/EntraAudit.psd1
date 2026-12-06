@@ -5,7 +5,7 @@
     Author = 'Abdul Hameed Mohammad'
     Copyright = 'Copyright (c) 2026 Abdul Hameed Mohammad'
     Description = 'Read-only Microsoft Entra ID audit checks and local reports.'
-    PowerShellVersion = '7.2'
+    PowerShellVersion = '7.4'
     CompatiblePSEditions = @('Core')
     RequiredModules = @(
         @{ ModuleName = 'Microsoft.Graph.Authentication'; ModuleVersion = '2.41.0' }
